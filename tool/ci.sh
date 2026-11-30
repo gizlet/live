@@ -46,7 +46,7 @@ git init -q "$packager"
 git -C "$packager" fetch -q --depth 1 https://github.com/gizlet/flutter_gizlet.git \
   6e482925f3dd6b268f57f7ff987e326f514433fb
 git -C "$packager" checkout -q --detach FETCH_HEAD
-git -C "$packager" apply "$root/tool/media-runtime.patch"
+git -C "$packager" apply "$root/tool/media-runtime.patch" "$root/tool/gamepad-input.patch"
 bash "$packager/tool/native-dependencies.sh" \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 GIZLET_VIDEO_BUFFERING_PATCH="$root/tool/video-buffering.patch" \
