@@ -7,6 +7,7 @@ description = "Watch live TV and listen to radio on your Gizlet. Add your own st
 tags = ["live", "tv", "radio"]
 color = "#6C8CFF"
 icon = "store/icon.png"
+pattern = "store/pattern.png"
 screenshots = ["store/tv.png"]
 
 [descriptions]

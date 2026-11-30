@@ -39,7 +39,7 @@ jobs:
       head_sha: ${{ inputs.head_sha }}
 
   build:
-    name: Test Gizlet Live
+    name: Check Gizlet Live
     needs: start
     if: >-
       !cancelled() && (
@@ -57,7 +57,10 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
-      - run: bash tool/ci.sh test
+      - run: ./scripts/dev.sh test
+        if: github.event_name == 'push'
+      - run: ./scripts/dev.sh package
+        if: github.event_name != 'push'
 
   finish:
     needs: [start, build]

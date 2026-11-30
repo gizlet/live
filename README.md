@@ -13,13 +13,14 @@ and paste.
 
 ## Run on a computer
 
-Use Flutter **3.47.0**.
+Install Flutter **3.47.0** on `PATH` or set `FLUTTER_SDK` to the SDK directory.
+Use Chrome for the web preview or Xcode for a native macOS run.
 
 ```sh
-flutter pub get
-flutter run -d macos    # needs Xcode
-flutter run -d chrome   # quick preview; see the note below
-flutter test
+./scripts/dev.sh run    # Chrome preview; see the note below
+./scripts/dev.sh build  # writes build/web/
+./scripts/dev.sh test   # analysis and tests
+flutter run -d macos    # native macOS; needs Xcode and Flutter on PATH
 ```
 
 The app draws a 640×480 handheld screen and scales it to the window.
@@ -36,11 +37,10 @@ audio-only HLS such as the CNR stations. The macOS and handheld builds can.
 Run this on ARM64 Ubuntu 24.04 or Debian 13 with `sudo`, `git` and `curl`:
 
 ```sh
-bash tool/ci.sh package
+./scripts/dev.sh package
 ```
 
-Set `FLUTTER_SDK` to reuse a local Flutter 3.47.0 SDK. Use `bash tool/ci.sh test`
-to run analysis and tests without building the package.
+The package command bootstraps Flutter 3.47.0 unless `FLUTTER_SDK` is set.
 
 The build enables the audio and video plugins in `flutter-pi` and links to the
 GStreamer libraries provided by Gizlet OS. Use Gizlet OS 0.4.12 or newer for
@@ -51,7 +51,7 @@ The build also sends gamepad events through the same keyboard channel as
 `flutter-pi`, so Flutter receives them whether a gamepad or a USB keyboard is
 used first.
 
-The `.gzl` package is written under `build/gizlet/`. Updating the version in
+The `.gzl` package is written under `dist/`. Updating the version in
 `gizlet.toml` on `main` builds and publishes a release through the shared
 Gizlet Store workflow.
 
@@ -85,6 +85,7 @@ Add tab. Entries in a group whose title contains "radio" become radio channels.
 
 - `lib/src/app.dart`: app root, 640×480 canvas and key bindings.
 - `assets/fonts/`: bundled fonts and their licenses.
+- `store/`: the full-bleed icon, repeating card shell pattern, and Store screenshot.
 - `lib/src/ui/shell.dart`: tabs, focus hand-off, hints and fullscreen.
 - `lib/src/ui/browser.dart`: channel lists and the TV and radio panels.
 - `lib/src/ui/add_page.dart` and `lib/src/ui/keyboard.dart`: add form and
