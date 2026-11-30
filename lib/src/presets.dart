@@ -68,7 +68,7 @@ const presetChannels = <Channel>[
   Channel(
     id: 'kika',
     name: 'KiKA',
-    tagline: 'Kids & animation · Deutsch',
+    tagline: 'Kids · Geo-restricted',
     url: 'https://kika-live.ard-mcdn.de/kika/live/hls/de/master.m3u8',
     kind: ChannelKind.tv,
     badge: 'KiKA',

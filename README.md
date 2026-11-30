@@ -74,6 +74,10 @@ or `/codex-review` on its own line in a new pull request comment.
 Presets are in `lib/src/presets.dart`. Add only streams the broadcaster publishes
 for public playback, and check each one plays before adding it.
 
+[KiKA](https://www.kika.de/live/live-100) is a German-language children's channel.
+Outside Germany, the broadcaster may show an availability notice instead of the
+current programme.
+
 Channels a player adds are stored in `library.json` in the save directory:
 `$GIZLET_SAVE_DIR` on the handheld,
 `~/Library/Application Support/io.gizlet.live` on macOS and
