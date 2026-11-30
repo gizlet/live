@@ -5,6 +5,8 @@ Flutter app packaged with [`flutter_gizlet`](https://github.com/gizlet/flutter_g
 It ships preset channels from broadcasters' public streams. Players can add their
 own HLS, MP3 or AAC streams, or import an M3U playlist.
 
+Install Gizlet Live from its [Gizlet Store page](https://gizlet.io/github.com/gizlet/live).
+
 The whole UI works with the handheld's D-pad, A and B buttons. On a computer, the
 arrow keys, Enter and Escape do the same, and the add form also accepts typing
 and paste.
@@ -47,6 +49,12 @@ handheld playback. Stream availability depends on the broadcaster and network.
 The `.gzl` package is written under `build/gizlet/`. Updating the version in
 `gizlet.toml` on `main` builds and publishes a release through the shared
 Gizlet Store workflow.
+
+## Pull requests
+
+Gizlet triage requests CI and Codex review when a repository pull request is
+opened or updated. Repository writers can rerun either check by posting `/ci`
+or `/codex-review` on its own line in a new pull request comment.
 
 ## Controls
 
