@@ -45,6 +45,8 @@ to run analysis and tests without building the package.
 The build enables the audio and video plugins in `flutter-pi` and links to the
 GStreamer libraries provided by Gizlet OS. Use Gizlet OS 0.4.12 or newer for
 handheld playback. Stream availability depends on the broadcaster and network.
+The handheld player stays at the live edge. It ignores the default video
+controller's seek requests, which can block the HLS pipeline during startup.
 The build also sends gamepad events through the same keyboard channel as
 `flutter-pi`, so Flutter receives them whether a gamepad or a USB keyboard is
 used first.

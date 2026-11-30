@@ -112,8 +112,7 @@ class GizletVideoPlayer extends VideoPlayerPlatform {
       _channel.invokeMethod<void>('setVolume', [playerId, volume]);
 
   @override
-  Future<void> seekTo(int playerId, Duration position) => _channel
-      .invokeMethod<void>('seekTo', [playerId, position.inMilliseconds]);
+  Future<void> seekTo(int playerId, Duration position) async {}
 
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) =>
