@@ -66,6 +66,15 @@ const presetChannels = <Channel>[
     color: 0xFFD81B60,
   ),
   Channel(
+    id: 'kika',
+    name: 'KiKA',
+    tagline: 'Kids & animation · Deutsch',
+    url: 'https://kika-live.ard-mcdn.de/kika/live/hls/de/master.m3u8',
+    kind: ChannelKind.tv,
+    badge: 'KiKA',
+    color: 0xFFFFA000,
+  ),
+  Channel(
     id: 'cnr-zgzs',
     name: '中国之声',
     tagline: 'CNR · 新闻',
