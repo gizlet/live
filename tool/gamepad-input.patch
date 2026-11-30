@@ -1,0 +1,58 @@
+diff --git a/native/controls.inc b/native/controls.inc
+--- a/native/controls.inc
++++ b/native/controls.inc
+@@ -3,34 +3,32 @@
+ #include <linux/input.h>
+ #include <sys/ioctl.h>
+ #include <unistd.h>
++#include <xkbcommon/xkbcommon-keysyms.h>
+ 
+ struct gizlet_controls {
+-    struct flutterpi *flutterpi;
+     bool swap;
+     bool held[6];
+     int hats[2];
+ };
+ 
+ static void gizlet_key(struct gizlet_controls *controls, unsigned index, int value) {
+-    static const uint64_t physical[] = {0x70050, 0x7004f, 0x70052, 0x70051, 0x70028, 0x70029};
+-    static const uint64_t logical[] = {
+-        0x00100000302, 0x00100000303, 0x00100000304, 0x00100000301, 0x0010000000d, 0x0010000001b
++    static const struct {
++        unsigned evdev;
++        xkb_keysym_t keysym;
++    } keys[] = {
++        {KEY_LEFT, XKB_KEY_Left},
++        {KEY_RIGHT, XKB_KEY_Right},
++        {KEY_UP, XKB_KEY_Up},
++        {KEY_DOWN, XKB_KEY_Down},
++        {KEY_ENTER, XKB_KEY_Return},
++        {KEY_ESC, XKB_KEY_Escape},
+     };
+     if (value < 0 || value > 2 || (value != 2 && controls->held[index] == (value == 1)) ||
+         (value == 2 && !controls->held[index])) {
+         return;
+     }
+     controls->held[index] = value != 0;
+-    struct flutterpi *flutterpi = controls->flutterpi;
+-    const FlutterKeyEvent event = {
+-        .struct_size = sizeof(event),
+-        .timestamp = flutterpi->flutter.procs.GetCurrentTime() / 1000.0,
+-        .type = value == 0 ? kFlutterKeyEventTypeUp :
+-                value == 1 ? kFlutterKeyEventTypeDown : kFlutterKeyEventTypeRepeat,
+-        .physical = physical[index],
+-        .logical = logical[index],
+-    };
+-    flutterpi->flutter.procs.SendKeyEvent(flutterpi->flutter.engine, &event, NULL, NULL);
++    rawkb_send_gtk_keyevent(0, keys[index].keysym, keys[index].evdev + 8, 0, value != 0);
+ }
+ 
+ static int gizlet_handle_controls(sd_event_source *source, int fd, uint32_t events, void *userdata) {
+@@ -82,7 +80,6 @@ static void gizlet_open_controls(struct flutterpi *flutterpi) {
+             close(fd);
+             break;
+         }
+-        controls->flutterpi = flutterpi;
+         controls->swap = swap != NULL && strcmp(swap, "1") == 0;
+         sd_event_source *source;
+         if (sd_event_add_io(flutterpi->event_loop, &source, fd, EPOLLIN,
