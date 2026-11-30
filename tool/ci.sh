@@ -14,7 +14,12 @@ trap 'rm -rf "$scratch"' EXIT
 export FLUTTER_SUPPRESS_ANALYTICS=true
 export PUB_HOSTED_URL=${PUB_HOSTED_URL:-https://pub.flutter-io.cn}
 
-if [[ -z ${FLUTTER_SDK:-} ]]; then
+if [[ -n ${FLUTTER_SDK:-} ]]; then
+  flutter="$FLUTTER_SDK/bin/flutter"
+  dart="$FLUTTER_SDK/bin/dart"
+elif [[ "$mode" == test ]] && command -v flutter >/dev/null; then
+  flutter=flutter
+elif [[ $(uname -s) == Linux && $(uname -m) == aarch64 ]]; then
   flutter_sdk="$scratch/flutter"
   git clone --quiet --depth 1 --branch 3.47.0 https://github.com/flutter/flutter.git "$flutter_sdk"
   engine=$(cat "$flutter_sdk/bin/internal/engine.version")
@@ -28,10 +33,12 @@ if [[ -z ${FLUTTER_SDK:-} ]]; then
   unzip -q "$sdk_cache/dart-sdk.zip" -d "$sdk_cache"
   rm "$sdk_cache/dart-sdk.zip"
   printf '%s\n' "$engine" > "$sdk_cache/engine-dart-sdk.stamp"
+  flutter="$flutter_sdk/bin/flutter"
+  dart="$flutter_sdk/bin/dart"
 else
-  flutter_sdk=$FLUTTER_SDK
+  printf 'Install Flutter 3.47.0 and add it to PATH or set FLUTTER_SDK.\n' >&2
+  exit 2
 fi
-flutter="$flutter_sdk/bin/flutter"
 "$flutter" --version
 "$flutter" pub get --enforce-lockfile
 "$flutter" analyze --no-pub
@@ -51,14 +58,13 @@ bash "$packager/tool/native-dependencies.sh" \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 GIZLET_VIDEO_BUFFERING_PATCH="$root/tool/video-buffering.patch" \
   bash "$packager/tool/build-runtime.sh" "$scratch/runtime"
-dart="$flutter_sdk/bin/dart"
 (cd "$packager" && "$dart" pub get)
 "$dart" --packages="$packager/.dart_tool/package_config.json" \
   "$packager/bin/flutter_gizlet.dart" build --arch=arm64 --cpu=generic --release \
-  --runtime "$scratch/runtime/flutter-gizlet-runtime-arm64.zip"
+  --output dist --runtime "$scratch/runtime/flutter-gizlet-runtime-arm64.zip"
 
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("gizlet.toml", "rb"))["version"])')
-package="build/gizlet/io.gizlet.live-$version-aarch64-unknown-linux-gnu-lite.gzl"
+package="dist/io.gizlet.live-$version-aarch64-unknown-linux-gnu-lite.gzl"
 unzip -q "$package" -d "$scratch/package"
 (
   cd "$scratch/package"
