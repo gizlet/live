@@ -89,3 +89,8 @@ Add tab. Entries in a group whose title contains "radio" become radio channels.
 - `lib/src/player.dart`: playback through the official `video_player` package.
 - `macos/Runner/*.entitlements`, `macos/Runner/Info.plist`: network access,
   including plain HTTP streams.
+
+## License
+
+Gizlet Live is released under the [MIT License](LICENSE). The fonts in
+`assets/fonts/` keep their own licenses, which are stored beside them.
