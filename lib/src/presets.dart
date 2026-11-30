@@ -75,6 +75,15 @@ const presetChannels = <Channel>[
     color: 0xFFFFA000,
   ),
   Channel(
+    id: 'zarok-tv',
+    name: 'Zarok TV',
+    tagline: 'Kids & animation · Kurdish (Kurmanji)',
+    url: 'https://zindikurmanci.zaroktv.com.tr/hls/stream.m3u8',
+    kind: ChannelKind.tv,
+    badge: 'ZTV',
+    color: 0xFF43A047,
+  ),
+  Channel(
     id: 'cnr-zgzs',
     name: '中国之声',
     tagline: 'CNR · 新闻',

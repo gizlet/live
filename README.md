@@ -78,6 +78,9 @@ for public playback, and check each one plays before adding it.
 Outside Germany, the broadcaster may show an availability notice instead of the
 current programme.
 
+[Zarok TV](https://zaroktv.com.tr/) is a Kurdish-language children's channel.
+The preset uses the official Kurmanji livestream.
+
 Channels a player adds are stored in `library.json` in the save directory:
 `$GIZLET_SAVE_DIR` on the handheld,
 `~/Library/Application Support/io.gizlet.live` on macOS and
