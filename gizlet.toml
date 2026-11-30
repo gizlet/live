@@ -1,0 +1,33 @@
+id = "io.gizlet.live"
+name = "Gizlet Live"
+version = "0.1.0"
+runtime = 1
+category = "app"
+description = "Watch live TV and listen to radio on your Gizlet. Add your own streams or import an M3U playlist."
+tags = ["live", "tv", "radio"]
+color = "#6C8CFF"
+icon = "store/icon.png"
+screenshots = ["store/tv.png"]
+
+[descriptions]
+zh-CN = "在 Gizlet 上看直播电视、听广播，也可以添加自定义直播流或导入 M3U 播放列表。"
+
+[[controls]]
+button = "dpad"
+action = "Move focus or switch channels in fullscreen"
+actions = { zh-CN = "移动焦点或在全屏时换台" }
+
+[[controls]]
+button = "a"
+action = "Select, play, or open fullscreen"
+actions = { zh-CN = "确认、播放或进入全屏" }
+
+[[controls]]
+button = "b"
+action = "Stop or go back"
+actions = { zh-CN = "停止或返回" }
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "flutter-pi"

@@ -1,0 +1,37 @@
+diff --git a/tool/build-runtime.sh b/tool/build-runtime.sh
+--- a/tool/build-runtime.sh
++++ b/tool/build-runtime.sh
+@@ -13,6 +13,7 @@
+ git -C "$work/source" fetch -q --depth 1 \
+   https://github.com/ardera/flutter-pi.git f0b333052f4e71e51f9049e5016082357175057a
+ git -C "$work/source" checkout -q --detach FETCH_HEAD
++git -C "$work/source" apply "$GIZLET_VIDEO_BUFFERING_PATCH"
+ cp "$root/native/main.c" "$work/source/src/main.c"
+ cp "$root/native/controls.inc" "$work/source/src/gizlet_controls.inc"
+ python3 - "$work/source/src/flutter-pi.c" <<'PY'
+@@ -31,8 +32,8 @@
+ cmake -S "$work/source" -B "$work/build" \
+   -DCMAKE_BUILD_TYPE=Release \
+   -DENABLE_SESSION_SWITCHING=OFF -DENABLE_VULKAN=OFF \
+-  -DBUILD_GSTREAMER_AUDIO_PLAYER_PLUGIN=OFF \
+-  -DBUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=OFF \
++  -DBUILD_GSTREAMER_AUDIO_PLAYER_PLUGIN=ON -DTRY_BUILD_GSTREAMER_AUDIO_PLAYER_PLUGIN=OFF \
++  -DBUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=ON -DTRY_BUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=OFF \
+   -DLTO=OFF
+ cmake --build "$work/build" --parallel 2
+ 
+@@ -47,10 +48,14 @@
+   case "$library" in
+     ld-linux-*|libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|\
+     libdrm.so.*|libgbm.so.*|libEGL.so.*|libGLdispatch.so.*|libGLESv2.so.*|\
++    libasound.so.*|libgst*.so.*|liborc-0.4.so.*|libatomic.so.*|\
++    libglib-2.0.so.*|libgobject-2.0.so.*|libgmodule-2.0.so.*|libgio-2.0.so.*|\
++    libmount.so.*|libblkid.so.*|libffi.so.*|\
+     libsystemd.so.*|libudev.so.*|libcap.so.*|libgcc_s.so.*|libstdc++.so.*|\
+     libz.so.*|libzstd.so.*|liblzma.so.*|libselinux.so.*|libpcre2-8.so.*)
+       continue ;;
+   esac
++  [ -e "$stage/runtime-libs/$library" ] && continue
+   install -m 0644 "$dependency" "$stage/runtime-libs/$library"
+   resolved=$(realpath "$dependency")
+   owner=$(dpkg-query -S "$resolved" "${resolved#/usr}" 2>/dev/null | sed -n '1p' || true)

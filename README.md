@@ -1,0 +1,83 @@
+# Gizlet Live
+
+Gizlet Live is a live TV and radio player for Gizlet handhelds, and an example of a
+Flutter app packaged with [`flutter_gizlet`](https://github.com/gizlet/flutter_gizlet).
+It ships preset channels from broadcasters' public streams. Players can add their
+own HLS, MP3 or AAC streams, or import an M3U playlist.
+
+The whole UI works with the handheld's D-pad, A and B buttons. On a computer, the
+arrow keys, Enter and Escape do the same, and the add form also accepts typing
+and paste.
+
+## Run on a computer
+
+Use Flutter **3.47.0**.
+
+```sh
+flutter pub get
+flutter run -d macos    # needs Xcode
+flutter run -d chrome   # quick preview; see the note below
+flutter test
+```
+
+The app draws a 640×480 handheld screen and scales it to the window.
+Its text uses the fonts in `assets/fonts`, the Launcher's Inter and Droid Sans
+Fallback for Chinese, because Gizlet runtime 1 has no system fonts. The UI
+follows the profile language in `GIZLET_LANG` on the device and the system
+locale elsewhere.
+
+The Chrome preview plays HLS with the browser's own player, which cannot play
+audio-only HLS such as the CNR stations. The macOS and handheld builds can.
+
+## Build for Gizlet
+
+Run this on ARM64 Ubuntu 24.04 or Debian 13 with `sudo`, `git` and `curl`:
+
+```sh
+bash tool/ci.sh package
+```
+
+Set `FLUTTER_SDK` to reuse a local Flutter 3.47.0 SDK. Use `bash tool/ci.sh test`
+to run analysis and tests without building the package.
+
+The build enables the audio and video plugins in `flutter-pi` and links to the
+GStreamer libraries provided by Gizlet OS. Use Gizlet OS 0.4.12 or newer for
+handheld playback. Stream availability depends on the broadcaster and network.
+
+The `.gzl` package is written under `build/gizlet/`. Updating the version in
+`gizlet.toml` on `main` builds and publishes a release through the shared
+Gizlet Store workflow.
+
+## Controls
+
+| Button | Lists | Fullscreen | Keyboard |
+| --- | --- | --- | --- |
+| D-pad | Move focus | Up/Down change channel | Move key |
+| A | Play, then fullscreen (TV) or stop (radio) | Toggle info | Type key |
+| B | Stop, then go to the tabs | Back | Done |
+
+## Channels
+
+Presets are in `lib/src/presets.dart`. Add only streams the broadcaster publishes
+for public playback, and check each one plays before adding it.
+
+Channels a player adds are stored in `library.json` in the save directory:
+`$GIZLET_SAVE_DIR` on the handheld,
+`~/Library/Application Support/io.gizlet.live` on macOS and
+`$XDG_DATA_HOME/io.gizlet.live` on Linux. To import a playlist, save it as
+`channels.m3u` in the same directory and choose **Import channels.m3u** on the
+Add tab. Entries in a group whose title contains "radio" become radio channels.
+
+## Key files
+
+- `lib/src/app.dart`: app root, 640×480 canvas and key bindings.
+- `assets/fonts/`: bundled fonts and their licenses.
+- `lib/src/ui/shell.dart`: tabs, focus hand-off, hints and fullscreen.
+- `lib/src/ui/browser.dart`: channel lists and the TV and radio panels.
+- `lib/src/ui/add_page.dart` and `lib/src/ui/keyboard.dart`: add form and
+  on-screen keyboard.
+- `lib/src/library.dart`, `lib/src/channel.dart`: channel model, storage and
+  M3U parsing.
+- `lib/src/player.dart`: playback through the official `video_player` package.
+- `macos/Runner/*.entitlements`, `macos/Runner/Info.plist`: network access,
+  including plain HTTP streams.
