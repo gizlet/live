@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 960 540">
+  <title>Radio waves crossing a mountain horizon at dusk</title>
+  <defs>
+    <linearGradient id="sky" x2=".85" y2="1">
+      <stop stop-color="#19254f"/><stop offset=".55" stop-color="#6c8cff"/><stop offset="1" stop-color="#b45cff"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".4">
+      <stop stop-color="#49438a"/><stop offset="1" stop-color="#615fb3"/>
+    </linearGradient>
+    <clipPath id="above-ground"><path d="M0 0h960v434l-145-68-81 18-123-68-135 70-133-42-96 47-95-46L0 393Z"/></clipPath>
+  </defs>
+  <rect width="960" height="540" fill="url(#sky)"/>
+  <circle cx="683" cy="222" r="66" fill="#ffe4b3"/>
+  <g fill="none" stroke="#e2daff" stroke-width="2" opacity=".48" clip-path="url(#above-ground)">
+    <circle cx="366" cy="210" r="124"/><circle cx="366" cy="210" r="184"/>
+    <circle cx="366" cy="210" r="256"/><circle cx="366" cy="210" r="342"/>
+    <circle cx="366" cy="210" r="444"/><circle cx="366" cy="210" r="563"/>
+  </g>
+  <path fill="url(#ridge)" d="M0 367l113-63 86 31 137-67 111 44 177-89 90 38 89-20 157 68v231H0Z"/>
+  <path fill="#333868" d="M0 393l152-48 95 46 96-47 133 42 135-70 123 68 81-18 145 68v106H0Z"/>
+  <path fill="#1b2247" d="M0 429l109-25 77 9 146-51 42-6 105 28 130 65 109-9 105-33 137 29v104H0Z"/>
+  <g fill="none" stroke="#f9f4ff" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="9" d="M331 243a49 49 0 1 1 70 0m-57-17a28 28 0 1 1 44 0"/>
+    <path stroke-width="5" d="M366 210v36l-30 120m30-120 30 118m-46-54 35 25-46 23m42-48-34 25 46 22"/>
+  </g>
+  <circle cx="366" cy="210" r="8" fill="#fff3dd"/>
+</svg>

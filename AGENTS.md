@@ -18,7 +18,8 @@ Run `./scripts/dev.sh test` before committing. For changes to package inputs, al
 - Use Flutter 3.47.0. Keep the app ID, declared target and tier, and save format compatible with published releases.
 - Keep every screen usable on the 640×480 canvas with D-pad, A, and B or their keyboard equivalents. The runner applies the Launcher's A/B swap before sending Flutter key events.
 - Persist handheld state under `GIZLET_SAVE_DIR` and use `GIZLET_LANG` for the device UI language. Bundle UI fonts with their licenses and record their sources in [ASSETS.md](ASSETS.md).
-- Keep the Store icon full-bleed and the shell pattern separate. Capture screenshots from the running app. A changed version in `gizlet.toml` on `main` publishes through CI, so bump it only for a requested release.
+- Keep the Store icon full-bleed and the shell pattern separate. Capture screenshots from the running app.
+- Every push to `main` publishes `<version>-dev.<run number>` to the Store's dev channel. A `v<version>` tag on a commit in `main` publishes stable. Keep the version in `gizlet.toml` plain and raise it after a stable tag or for an agreed release.
 - Keep this file and the README current when commands, controls, or project layout change.
 
-Migrated with [gizlet-dev](https://github.com/gizlet/skill/tree/e51f842bf5e0f3e3bcbe7028980e4a9e089e20c4/skills/gizlet-dev).
+Migrated with [gizlet-dev](https://github.com/gizlet/skill/tree/cc7f8bbd9efa579e6549b49e307bfe2c23d584cf/skills/gizlet-dev).
