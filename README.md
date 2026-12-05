@@ -8,11 +8,11 @@ own HLS, MP3 or AAC streams, or import an M3U playlist.
 Install Gizlet Live from its [Gizlet Store page](https://gizlet.io/github.com/gizlet/live).
 
 The whole UI works with the handheld's D-pad, A and B buttons through
-[`gizlet/device-input`](https://github.com/gizlet/device-input). In the web
-preview, the default keyboard controls are Arrows or W A S D for the D-pad,
-Space, Enter or K for A, and Backspace or J for B (Escape, Tab, F1–F12 and
-modifier keys are reserved for the browser and system). The add form also
-accepts typing and paste.
+[`gizlet/device-input`](https://github.com/gizlet/device-input). On a computer
+(Chrome preview or native macOS), the default keyboard controls are Arrows or
+W A S D for the D-pad, Space, Enter or K for A, and Backspace or J for B
+(Escape, Tab, F1–F12 and modifier keys are reserved for the browser and
+system). The add form also accepts typing and paste.
 
 ## Run on a computer
 
@@ -73,7 +73,7 @@ or `/codex-review` on its own line in a new pull request comment.
 
 ## Controls
 
-| Button | Default keys (web) | Lists | Fullscreen | Keyboard |
+| Button | Default keys | Lists | Fullscreen | Keyboard |
 | --- | --- | --- | --- | --- |
 | D-pad | Arrows, W A S D | Move focus | Change channel | Move key |
 | A | Space, Enter, K | Play, then fullscreen (TV) or stop (radio) | Toggle info | Type key |

@@ -340,4 +340,83 @@ void main() {
 
     expect(find.text('RTHK Radio 1'), findsWidgets);
   });
+
+  testWidgets(
+    'default desktop path uses default keys and ignores reserved keys',
+    (tester) async {
+      Future<void> pressKey(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      final storage = MemoryStorage();
+      await tester.pumpWidget(GizletLiveApp(storage: storage));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final initialFocus = FocusManager.instance.primaryFocus;
+      expect(initialFocus?.debugLabel, presetChannels.first.id);
+
+      // Reserved keys and modified combos do nothing on the default desktop path.
+      await pressKey(LogicalKeyboardKey.escape);
+      await pressKey(LogicalKeyboardKey.tab);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await pressKey(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await pressKey(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await pressKey(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(FocusManager.instance.primaryFocus, same(initialFocus));
+
+      // Default D-pad (Arrows / WASD), A (Space / Enter / K), and B (Backspace / J).
+      await pressKey(LogicalKeyboardKey.arrowUp);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+
+      await pressKey(LogicalKeyboardKey.keyD);
+      expect(find.text('RTHK Radio 1'), findsWidgets);
+
+      await pressKey(LogicalKeyboardKey.arrowRight);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.arrowDown);
+      await pressKey(LogicalKeyboardKey.keyK);
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+      // In text mode, j/k/w/a/s/d/backspace type instead of firing Gizlet buttons.
+      await type(tester, 'https://');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ, character: 'j');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK, character: 'k');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+      await type(tester, '.example.com/live.m3u8x');
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+      await pressKey(LogicalKeyboardKey.enter);
+      expect(find.byType(OnScreenKeyboard), findsNothing);
+      expect(find.text('https://jk.example.com/live.m3u8'), findsOneWidget);
+
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.space);
+
+      expect(storage.values['library'], contains('jk.example.com/live.m3u8'));
+      expect(find.text('jk.example.com'), findsWidgets);
+
+      // B via J and Backspace returns focus to the tabs.
+      await pressKey(LogicalKeyboardKey.keyJ);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+      await pressKey(LogicalKeyboardKey.arrowDown);
+      await pressKey(LogicalKeyboardKey.backspace);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
 }

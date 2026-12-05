@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gizlet_device_input/gizlet_device_input.dart';
 
+import 'desktop_input.dart';
 import 'environment.dart';
 import 'library.dart';
 import 'player.dart';
@@ -26,12 +27,17 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
     widget.storage ?? KeyValueStorage.create(),
   );
   late final Future<void> loadLibrary;
-  late final GizletInput input =
-      widget.input ??
-      (hasGizletInput()
-          ? GizletInput.instance
-          : GizletInput(const Stream.empty()));
+  DesktopGizletInput? _desktopInput;
+  late final GizletInput input = _resolveInput();
   final player = LivePlayer();
+
+  GizletInput _resolveInput() {
+    if (widget.input != null) return widget.input!;
+    if (hasGizletInput()) return GizletInput.instance;
+    final desktop = DesktopGizletInput();
+    _desktopInput = desktop;
+    return desktop.input;
+  }
 
   @override
   void initState() {
@@ -41,6 +47,7 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
 
   @override
   void dispose() {
+    _desktopInput?.dispose();
     player.dispose();
     library.dispose();
     super.dispose();
