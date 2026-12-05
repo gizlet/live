@@ -1,6 +1,6 @@
 id = "io.gizlet.live"
 name = "Gizlet Live"
-version = "0.1.4"
+version = "0.1.5"
 kind = "app"
 runtime = 1
 category = "app"
@@ -9,7 +9,12 @@ subcategories = ["media"]
 color = "#6C8CFF"
 icon = "store/icon.png"
 pattern = "store/pattern.png"
+cover = "store/cover.png"
 screenshots = ["store/tv.png"]
+
+[about]
+en = "store/about.md"
+zh-CN = "store/about.zh-CN.md"
 
 [descriptions]
 zh-CN = "在 Gizlet 上看直播电视、听广播，也可以添加自定义直播流或导入 M3U 播放列表。"

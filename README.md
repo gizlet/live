@@ -51,9 +51,15 @@ The build also sends gamepad events through the same keyboard channel as
 `flutter-pi`, so Flutter receives them whether a gamepad or a USB keyboard is
 used first.
 
-The `.gzl` package is written under `dist/`. Updating the version in
-`gizlet.toml` on `main` builds and publishes a release through the shared
-Gizlet Store workflow.
+The `.gzl` package is written under `dist/`. The Store package targets the
+handheld's ARM64 Linux runtime, including `flutter-pi` and its GStreamer
+plugins. The desktop and web commands above are for local development.
+
+Every push to `main` publishes a development release with version
+`<version>-dev.<CI run number>` to the Store's dev channel. Pull requests
+build and test the package. To publish a stable release, push `v<version>`
+on a commit in `main` whose `gizlet.toml` declares that version, then open
+a pull request that raises the plain version in `gizlet.toml`.
 
 ## Pull requests
 

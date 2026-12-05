@@ -69,6 +69,15 @@ unzip -q "$package" -d "$scratch/package"
 (
   cd "$scratch/package"
   sha256sum --strict --check CHECKSUMS
+  python3 - "$version" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+actual = json.loads(Path('manifest.json').read_text())['version']
+if actual != sys.argv[1]:
+    sys.exit(f'Packaged version {actual!r} differs from gizlet.toml {sys.argv[1]!r}')
+PY
   strings flutter-pi > "$scratch/runner-strings"
   grep -Fx 'flutter-pi/gstreamerVideoPlayer' "$scratch/runner-strings"
   grep -Fx 'xyz.luan/audioplayers' "$scratch/runner-strings"

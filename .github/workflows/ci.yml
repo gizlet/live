@@ -5,6 +5,7 @@ on:
     types: [created]
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       pull_request_number:
@@ -17,6 +18,11 @@ on:
         required: false
         default: ''
         type: string
+
+# PR comment and dispatch runs can have a main ref. They must not cancel a release.
+concurrency:
+  group: store-ci-${{ (github.event_name == 'issue_comment' || inputs.pull_request_number != '') && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -46,7 +52,7 @@ jobs:
         needs.start.outputs.run == 'true'
         || (needs.start.result == 'skipped' && github.event_name != 'issue_comment'))
     runs-on: ${{ fromJSON(vars.RUNNERS || '{}')['linux-arm64'] || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     permissions:
       contents: read
     concurrency:
@@ -57,10 +63,26 @@ jobs:
         with:
           ref: ${{ needs.start.outputs.head_sha || github.sha }}
           persist-credentials: false
-      - run: ./scripts/dev.sh test
-        if: github.event_name == 'push'
+      - uses: gizlet/.github/.github/actions/version@latest
       - run: ./scripts/dev.sh package
-        if: github.event_name != 'push'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gizlet-packages
+          path: dist/*.gzl
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: build
+    if: >-
+      !cancelled() && needs.build.result == 'success' && (
+        github.event_name == 'push'
+        || (github.event_name == 'workflow_dispatch' && inputs.pull_request_number == ''
+            && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')))
+    permissions:
+      contents: write
+      id-token: write
+    uses: gizlet/.github/.github/workflows/store-channels.yml@latest
 
   finish:
     needs: [start, build]
