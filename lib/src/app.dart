@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:gizlet_device_input/gizlet_device_input.dart';
 
+import 'environment.dart';
 import 'library.dart';
 import 'player.dart';
 import 'storage/storage.dart';
@@ -10,32 +11,11 @@ import 'ui/theme.dart';
 /// Logical size of the Gizlet handheld screen. Larger windows scale it up.
 const screenSize = Size(640, 480);
 
-/// The handheld runner sends arrow keys, Enter for A and Escape for B.
-const liveShortcuts = <ShortcutActivator, Intent>{
-  SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
-    TraversalDirection.up,
-  ),
-  SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(
-    TraversalDirection.down,
-  ),
-  SingleActivator(LogicalKeyboardKey.arrowLeft): DirectionalFocusIntent(
-    TraversalDirection.left,
-  ),
-  SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(
-    TraversalDirection.right,
-  ),
-  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-  SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-  SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-  SingleActivator(LogicalKeyboardKey.tab): NextFocusIntent(),
-  SingleActivator(LogicalKeyboardKey.tab, shift: true): PreviousFocusIntent(),
-};
-
 class GizletLiveApp extends StatefulWidget {
-  const GizletLiveApp({super.key, this.storage});
+  const GizletLiveApp({super.key, this.storage, this.input});
 
   final KeyValueStorage? storage;
+  final GizletInput? input;
 
   @override
   State<GizletLiveApp> createState() => _GizletLiveAppState();
@@ -46,6 +26,11 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
     widget.storage ?? KeyValueStorage.create(),
   );
   late final Future<void> loadLibrary;
+  late final GizletInput input =
+      widget.input ??
+      (hasGizletInput()
+          ? GizletInput.instance
+          : GizletInput(const Stream.empty()));
   final player = LivePlayer();
 
   @override
@@ -67,22 +52,25 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
       title: 'Gizlet Live',
       debugShowCheckedModeBanner: false,
       theme: liveTheme(),
-      shortcuts: liveShortcuts,
-      home: Scaffold(
-        backgroundColor: Colors.black,
-        body: SizedBox.expand(
-          child: FittedBox(
-            child: SizedBox.fromSize(
-              size: screenSize,
-              child: ClipRect(
-                child: FutureBuilder<void>(
-                  future: loadLibrary,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    return LiveShell(library: library, player: player);
-                  },
+      shortcuts: const <ShortcutActivator, Intent>{},
+      home: GizletInputScope(
+        input: input,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: SizedBox.expand(
+            child: FittedBox(
+              child: SizedBox.fromSize(
+                size: screenSize,
+                child: ClipRect(
+                  child: FutureBuilder<void>(
+                    future: loadLibrary,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      return LiveShell(library: library, player: player);
+                    },
+                  ),
                 ),
               ),
             ),

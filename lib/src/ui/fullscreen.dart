@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:gizlet_device_input/gizlet_device_input.dart';
 
 import '../channel.dart';
 import '../player.dart';
@@ -67,20 +67,17 @@ class _FullscreenViewState extends State<FullscreenView> {
     reveal();
   }
 
-  KeyEventResult onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.handled;
-    switch (event.logicalKey) {
-      case LogicalKeyboardKey.arrowUp:
-      case LogicalKeyboardKey.arrowLeft:
+  Object? _onButton(GizletButtonIntent intent) {
+    switch (intent.button) {
+      case GizletButton.up:
+      case GizletButton.left:
         step(-1);
-      case LogicalKeyboardKey.arrowDown:
-      case LogicalKeyboardKey.arrowRight:
+      case GizletButton.down:
+      case GizletButton.right:
         step(1);
-      case LogicalKeyboardKey.escape:
-        if (event is KeyDownEvent) widget.onExit();
-      case LogicalKeyboardKey.enter:
-      case LogicalKeyboardKey.numpadEnter:
-      case LogicalKeyboardKey.space:
+      case GizletButton.b:
+        widget.onExit();
+      case GizletButton.a:
         if (overlay) {
           hideTimer?.cancel();
           setState(() => overlay = false);
@@ -88,9 +85,9 @@ class _FullscreenViewState extends State<FullscreenView> {
           reveal();
         }
       default:
-        return KeyEventResult.ignored;
+        return true;
     }
-    return KeyEventResult.handled;
+    return true;
   }
 
   @override
@@ -118,121 +115,127 @@ class _FullscreenViewState extends State<FullscreenView> {
         ? -1
         : widget.channels.indexWhere((item) => item.id == channel.id);
 
-    return Focus(
-      focusNode: focusNode,
-      onKeyEvent: onKey,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: reveal,
-        onDoubleTap: widget.onExit,
-        child: ColoredBox(
-          color: Colors.black,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              content,
-              AnimatedOpacity(
-                opacity: overlay ? 1 : 0,
-                duration: const Duration(milliseconds: 250),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.black87, Colors.transparent],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
+    return Actions(
+      actions: {
+        GizletButtonIntent: CallbackAction<GizletButtonIntent>(
+          onInvoke: _onButton,
+        ),
+      },
+      child: Focus(
+        focusNode: focusNode,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: reveal,
+          onDoubleTap: widget.onExit,
+          child: ColoredBox(
+            color: Colors.black,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                content,
+                AnimatedOpacity(
+                  opacity: overlay ? 1 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Colors.black87, Colors.transparent],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
                         ),
-                      ),
-                      child: channel == null
-                          ? null
-                          : Row(
-                              children: [
-                                ChannelBadge(channel: channel, size: 38),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        channel.name,
-                                        style: const TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      Text(
-                                        channel.subtitle,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: Colors.white70,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (player.status == PlaybackStatus.playing)
-                                  const LivePill(),
-                                if (index >= 0) ...[
+                        child: channel == null
+                            ? null
+                            : Row(
+                                children: [
+                                  ChannelBadge(channel: channel, size: 38),
                                   const SizedBox(width: 10),
-                                  Text(
-                                    '${index + 1}/${widget.channels.length}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white70,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          channel.name,
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        Text(
+                                          channel.subtitle,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
+                                  if (player.status == PlaybackStatus.playing)
+                                    const LivePill(),
+                                  if (index >= 0) ...[
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      '${index + 1}/${widget.channels.length}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white70,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
-                            ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.transparent, Colors.black87],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
+                              ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Colors.transparent, Colors.black87],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            for (final (glyph, label, color) in [
+                              ('', strings.switchChannel, Palette.muted),
+                              ('A', strings.info, Palette.success),
+                              ('B', strings.back, Palette.live),
+                            ]) ...[
+                              ButtonGlyph(
+                                glyph,
+                                color: color,
+                                icon: glyph.isEmpty
+                                    ? Icons.unfold_more_rounded
+                                    : null,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                            ],
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          for (final (glyph, label, color) in [
-                            ('', strings.switchChannel, Palette.muted),
-                            ('A', strings.info, Palette.success),
-                            ('B', strings.back, Palette.live),
-                          ]) ...[
-                            ButtonGlyph(
-                              glyph,
-                              color: color,
-                              icon: glyph.isEmpty
-                                  ? Icons.unfold_more_rounded
-                                  : null,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.white70,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

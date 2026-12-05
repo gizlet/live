@@ -49,11 +49,13 @@ if [[ "$mode" == test ]]; then
 fi
 
 packager="$scratch/flutter_gizlet"
+flutter_gizlet_commit=6603bbe9d5d6978ffdba2d734aa86ec58715d0da
 git init -q "$packager"
 git -C "$packager" fetch -q --depth 1 https://github.com/gizlet/flutter_gizlet.git \
-  6e482925f3dd6b268f57f7ff987e326f514433fb
+  "$flutter_gizlet_commit"
 git -C "$packager" checkout -q --detach FETCH_HEAD
-git -C "$packager" apply "$root/tool/media-runtime.patch" "$root/tool/gamepad-input.patch"
+test "$(git -C "$packager" rev-parse HEAD)" = "$flutter_gizlet_commit"
+git -C "$packager" apply "$root/tool/media-runtime.patch"
 bash "$packager/tool/native-dependencies.sh" \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 GIZLET_VIDEO_BUFFERING_PATCH="$root/tool/video-buffering.patch" \
@@ -78,7 +80,10 @@ actual = json.loads(Path('manifest.json').read_text())['version']
 if actual != sys.argv[1]:
     sys.exit(f'Packaged version {actual!r} differs from gizlet.toml {sys.argv[1]!r}')
 PY
+  test -s runtime-notices/gizlet-device-input.txt
   strings flutter-pi > "$scratch/runner-strings"
+  grep -Fx 'gizlet/input' "$scratch/runner-strings"
+  grep -Fx 'gizlet input' "$scratch/runner-strings"
   grep -Fx 'flutter-pi/gstreamerVideoPlayer' "$scratch/runner-strings"
   grep -Fx 'xyz.luan/audioplayers' "$scratch/runner-strings"
 )
