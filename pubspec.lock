@@ -88,6 +88,15 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  gizlet_device_input:
+    dependency: "direct main"
+    description:
+      path: dart
+      ref: "v1.4.2"
+      resolved-ref: e02811147e741d05b693f9f9082a602999cc44ac
+      url: "https://github.com/gizlet/device-input"
+    source: git
+    version: "1.4.2"
   html:
     dependency: transitive
     description:

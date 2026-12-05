@@ -1,13 +1,36 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gizlet_device_input/gizlet_device_input.dart';
 import 'package:gizlet_live/src/app.dart';
+import 'package:gizlet_live/src/channel.dart';
+import 'package:gizlet_live/src/library.dart';
+import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/presets.dart';
+import 'package:gizlet_live/src/ui/fullscreen.dart';
 import 'package:gizlet_live/src/ui/keyboard.dart';
+import 'package:gizlet_live/src/ui/shell.dart';
+import 'package:gizlet_live/src/ui/theme.dart';
 
 import 'memory_storage.dart';
 
-Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
-  await tester.sendKeyEvent(key);
+Future<void> tapButton(
+  WidgetTester tester,
+  StreamController<GizletInputState> states,
+  GizletButton button, {
+  bool tapOnly = false,
+}) async {
+  if (tapOnly) {
+    states.add(GizletInputState(presses: button.bit));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    return;
+  }
+  states.add(GizletInputState(buttons: button.bit, presses: button.bit));
+  await tester.pump();
+  states.add(const GizletInputState());
   await tester.pump(const Duration(milliseconds: 300));
 }
 
@@ -19,36 +42,381 @@ Future<void> type(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
+class _FakePlayer extends LivePlayer {
+  _FakePlayer(Channel initial) {
+    channel = initial;
+    status = PlaybackStatus.playing;
+  }
+
+  int stopCalls = 0;
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+    channel = null;
+    status = PlaybackStatus.idle;
+    notifyListeners();
+  }
+}
+
 void main() {
-  testWidgets('browses with the D-pad and adds a channel', (tester) async {
+  testWidgets('browses with GizletInputScope and adds a channel', (
+    tester,
+  ) async {
     final storage = MemoryStorage();
-    await tester.pumpWidget(GizletLiveApp(storage: storage));
+    final states = StreamController<GizletInputState>();
+    addTearDown(states.close);
+
+    await tester.pumpWidget(
+      GizletLiveApp(storage: storage, input: GizletInput(states.stream)),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Gizlet Live'), findsOneWidget);
     expect(find.text(presetChannels.first.name), findsWidgets);
 
-    await press(tester, LogicalKeyboardKey.arrowUp);
-    await press(tester, LogicalKeyboardKey.arrowRight);
+    await tapButton(tester, states, GizletButton.up);
+    await tapButton(tester, states, GizletButton.right);
     expect(find.text('RTHK Radio 1'), findsWidgets);
 
-    await press(tester, LogicalKeyboardKey.arrowRight);
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.enter);
+    await tapButton(tester, states, GizletButton.right);
+    await tapButton(tester, states, GizletButton.down);
+    await tapButton(tester, states, GizletButton.down);
+    await tapButton(tester, states, GizletButton.a);
     expect(find.byType(OnScreenKeyboard), findsOneWidget);
-    await type(tester, 'https://example.com/live.m3u8');
-    await press(tester, LogicalKeyboardKey.escape);
+
+    // Use Gizlet D-pad + A on the on-screen keyboard to insert "https://".
+    await tapButton(tester, states, GizletButton.up);
+    await tapButton(tester, states, GizletButton.up);
+    await tapButton(tester, states, GizletButton.a);
+
+    // Physical keyboard typing and backspace work; Escape/Tab do not close it.
+    await type(tester, 'example.com/live.m3u8x');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+    await tapButton(tester, states, GizletButton.b);
     expect(find.byType(OnScreenKeyboard), findsNothing);
     expect(find.text('https://example.com/live.m3u8'), findsOneWidget);
 
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.arrowDown);
-    await press(tester, LogicalKeyboardKey.enter);
+    // Enter finishes direct keyboard entry in the name field.
+    await tapButton(tester, states, GizletButton.up);
+    await tapButton(tester, states, GizletButton.a);
+    expect(find.byType(OnScreenKeyboard), findsOneWidget);
+    await type(tester, 'Test TV');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(OnScreenKeyboard), findsNothing);
+    expect(find.text('Test TV'), findsOneWidget);
+
+    await tapButton(tester, states, GizletButton.down);
+    await tapButton(tester, states, GizletButton.down);
+    await tapButton(tester, states, GizletButton.down);
+    await tapButton(tester, states, GizletButton.a, tapOnly: true);
 
     expect(storage.values['library'], contains('example.com/live.m3u8'));
-    expect(find.text('example.com'), findsWidgets);
+    expect(find.text('Test TV'), findsWidgets);
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('ignores reserved keys Escape and Tab and raw shortcuts', (
+    tester,
+  ) async {
+    final storage = MemoryStorage();
+    final states = StreamController<GizletInputState>();
+    addTearDown(states.close);
+
+    await tester.pumpWidget(
+      GizletLiveApp(storage: storage, input: GizletInput(states.stream)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final initialFocus = FocusManager.instance.primaryFocus;
+    expect(initialFocus?.debugLabel, presetChannels.first.id);
+
+    for (final key in [
+      LogicalKeyboardKey.escape,
+      LogicalKeyboardKey.tab,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.space,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        FocusManager.instance.primaryFocus,
+        same(initialFocus),
+        reason: '$key must not act as a Gizlet button',
+      );
+    }
+
+    await tapButton(tester, states, GizletButton.b);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+  });
+
+  testWidgets('B stops active playback before moving focus to the tabs', (
+    tester,
+  ) async {
+    final storage = MemoryStorage();
+    final library = ChannelLibrary(storage);
+    await library.load();
+    final player = _FakePlayer(presetChannels.first);
+    final states = StreamController<GizletInputState>();
+    addTearDown(() {
+      states.close();
+      player.dispose();
+      library.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: liveTheme(),
+        shortcuts: const <ShortcutActivator, Intent>{},
+        home: GizletInputScope(
+          input: GizletInput(states.stream),
+          child: Scaffold(
+            body: FittedBox(
+              child: SizedBox(
+                width: 720,
+                height: 480,
+                child: LiveShell(library: library, player: player),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      presetChannels.first.id,
+    );
+
+    await tapButton(tester, states, GizletButton.b);
+    expect(player.stopCalls, 1);
+    expect(player.isActive, isFalse);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      presetChannels.first.id,
+    );
+
+    await tapButton(tester, states, GizletButton.b);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+  });
+
+  testWidgets('FullscreenView handles GizletButtonIntent and ignores Escape', (
+    tester,
+  ) async {
+    final tvChannels = presetChannels
+        .where((channel) => channel.kind == ChannelKind.tv)
+        .toList();
+    final player = _FakePlayer(tvChannels[1]);
+    final states = StreamController<GizletInputState>();
+    final played = <Channel>[];
+    var exited = false;
+    addTearDown(() {
+      states.close();
+      player.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        shortcuts: const <ShortcutActivator, Intent>{},
+        home: GizletInputScope(
+          input: GizletInput(states.stream),
+          child: Scaffold(
+            body: SizedBox.fromSize(
+              size: screenSize,
+              child: FullscreenView(
+                player: player,
+                channels: tvChannels,
+                onPlay: (channel) {
+                  played.add(channel);
+                  player.channel = channel;
+                },
+                onExit: () => exited = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tapButton(tester, states, GizletButton.down);
+    expect(played.last.id, tvChannels[2].id);
+
+    await tapButton(tester, states, GizletButton.up);
+    expect(played.last.id, tvChannels[1].id);
+
+    await tapButton(tester, states, GizletButton.left);
+    expect(played.last.id, tvChannels[0].id);
+
+    await tapButton(tester, states, GizletButton.right);
+    expect(played.last.id, tvChannels[1].id);
+
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      1,
+    );
+    await tapButton(tester, states, GizletButton.a);
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      0,
+    );
+    await tapButton(tester, states, GizletButton.a);
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+      1,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(exited, isFalse);
+
+    await tapButton(tester, states, GizletButton.b);
+    expect(exited, isTrue);
+
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('receives gizlet/input EventChannel messages end-to-end', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    MockStreamHandlerEventSink? sink;
+    messenger.setMockStreamHandler(
+      GizletInput.channel,
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          sink = events;
+        },
+        onCancel: (_) {
+          sink = null;
+        },
+      ),
+    );
+    addTearDown(
+      () => messenger.setMockStreamHandler(GizletInput.channel, null),
+    );
+
+    final input = GizletInput(
+      GizletInput.channel.receiveBroadcastStream().map(
+        GizletInputState.fromMessage,
+      ),
+    );
+    await tester.pumpWidget(
+      GizletLiveApp(storage: MemoryStorage(), input: input),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(sink, isNotNull);
+    sink!.success({
+      'buttons': GizletButton.up.bit,
+      'presses': GizletButton.up.bit,
+      'sticks': [0.0, 0.0, 0.0, 0.0],
+      'raw': [0.0, 0.0, 0.0, 0.0],
+      'triggers': [0.0, 0.0],
+      'active': true,
+    });
+    await tester.pump();
+    sink!.success({'buttons': 0, 'presses': 0});
+    await tester.pump(const Duration(milliseconds: 300));
+
+    sink!.success({
+      'buttons': GizletButton.right.bit,
+      'presses': GizletButton.right.bit,
+    });
+    await tester.pump();
+    sink!.success({'buttons': 0, 'presses': 0});
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('RTHK Radio 1'), findsWidgets);
+  });
+
+  testWidgets(
+    'default desktop path uses default keys and ignores reserved keys',
+    (tester) async {
+      Future<void> pressKey(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      final storage = MemoryStorage();
+      await tester.pumpWidget(GizletLiveApp(storage: storage));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final initialFocus = FocusManager.instance.primaryFocus;
+      expect(initialFocus?.debugLabel, presetChannels.first.id);
+
+      // Reserved keys and modified combos do nothing on the default desktop path.
+      await pressKey(LogicalKeyboardKey.escape);
+      await pressKey(LogicalKeyboardKey.tab);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await pressKey(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await pressKey(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await pressKey(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(FocusManager.instance.primaryFocus, same(initialFocus));
+
+      // Default D-pad (Arrows / WASD), A (Space / Enter / K), and B (Backspace / J).
+      await pressKey(LogicalKeyboardKey.arrowUp);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+
+      await pressKey(LogicalKeyboardKey.keyD);
+      expect(find.text('RTHK Radio 1'), findsWidgets);
+
+      await pressKey(LogicalKeyboardKey.arrowRight);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.arrowDown);
+      await pressKey(LogicalKeyboardKey.keyK);
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+      // In text mode, j/k/w/a/s/d/backspace type instead of firing Gizlet buttons.
+      await type(tester, 'https://');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ, character: 'j');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK, character: 'k');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+      await type(tester, '.example.com/live.m3u8x');
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+      await pressKey(LogicalKeyboardKey.enter);
+      expect(find.byType(OnScreenKeyboard), findsNothing);
+      expect(find.text('https://jk.example.com/live.m3u8'), findsOneWidget);
+
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.space);
+
+      expect(storage.values['library'], contains('jk.example.com/live.m3u8'));
+      expect(find.text('jk.example.com'), findsWidgets);
+
+      // B via J and Backspace returns focus to the tabs.
+      await pressKey(LogicalKeyboardKey.keyJ);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+      await pressKey(LogicalKeyboardKey.arrowDown);
+      await pressKey(LogicalKeyboardKey.backspace);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
+
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
 }

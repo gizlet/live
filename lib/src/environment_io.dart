@@ -8,3 +8,7 @@ String? gizletLanguage() {
 bool isGizletDevice() =>
     Platform.isLinux &&
     (Platform.environment['GIZLET_APP_DIR']?.isNotEmpty ?? false);
+
+bool hasGizletInput() => isGizletDevice();
+
+void setGizletTextMode(bool on) {}

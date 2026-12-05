@@ -1,15 +1,15 @@
 diff --git a/tool/build-runtime.sh b/tool/build-runtime.sh
 --- a/tool/build-runtime.sh
 +++ b/tool/build-runtime.sh
-@@ -13,6 +13,7 @@
- git -C "$work/source" fetch -q --depth 1 \
-   https://github.com/ardera/flutter-pi.git f0b333052f4e71e51f9049e5016082357175057a
- git -C "$work/source" checkout -q --detach FETCH_HEAD
+@@ -65,6 +65,7 @@
+ }
+
+ fetch_commit "$work/source" "$FLUTTER_PI_REPO" "$FLUTTER_PI_COMMIT"
 +git -C "$work/source" apply "$GIZLET_VIDEO_BUFFERING_PATCH"
- cp "$root/native/main.c" "$work/source/src/main.c"
- cp "$root/native/controls.inc" "$work/source/src/gizlet_controls.inc"
- python3 - "$work/source/src/flutter-pi.c" <<'PY'
-@@ -31,8 +32,8 @@
+ fetch_commit "$work/device-input" "$DEVICE_INPUT_REPO" "$DEVICE_INPUT_COMMIT"
+ fetch_rust
+
+@@ -114,8 +115,8 @@
  cmake -S "$work/source" -B "$work/build" \
    -DCMAKE_BUILD_TYPE=Release \
    -DENABLE_SESSION_SWITCHING=OFF -DENABLE_VULKAN=OFF \
@@ -19,8 +19,9 @@ diff --git a/tool/build-runtime.sh b/tool/build-runtime.sh
 +  -DBUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=ON -DTRY_BUILD_GSTREAMER_VIDEO_PLAYER_PLUGIN=OFF \
    -DLTO=OFF
  cmake --build "$work/build" --parallel 2
- 
-@@ -47,10 +48,14 @@
+
+@@ -141,10 +142,14 @@
+ while read -r library dependency; do
    case "$library" in
      ld-linux-*|libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|\
      libdrm.so.*|libgbm.so.*|libEGL.so.*|libGLdispatch.so.*|libGLESv2.so.*|\

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:gizlet_device_input/gizlet_device_input.dart';
 
 import '../channel.dart';
 import '../library.dart';
@@ -112,12 +112,10 @@ class _LiveShellState extends State<LiveShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => focusBody());
   }
 
-  KeyEventResult onBodyKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowUp) {
+  Object? _onBodyButton(GizletButtonIntent intent) {
+    if (intent.button == GizletButton.up) {
       final current = FocusManager.instance.primaryFocus;
-      if (current == null) return KeyEventResult.ignored;
+      if (current == null) return null;
       final top = current.rect.top;
       final hasAbove = bodyScope.traversalDescendants.any(
         (other) =>
@@ -125,45 +123,47 @@ class _LiveShellState extends State<LiveShell> {
             other.canRequestFocus &&
             other.rect.bottom <= top + 1,
       );
-      if (hasAbove) return KeyEventResult.ignored;
+      if (hasAbove) return null;
       tabNodes[section.index].requestFocus();
-      return KeyEventResult.handled;
+      return true;
     }
-    if (key == LogicalKeyboardKey.escape && event is KeyDownEvent) {
+    if (intent.button == GizletButton.b) {
       if (section != Section.add && player.isActive) {
         player.stop();
       } else {
         tabNodes[section.index].requestFocus();
       }
-      return KeyEventResult.handled;
+      return true;
     }
-    return KeyEventResult.ignored;
+    return null;
   }
 
-  KeyEventResult onTopKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      focusBody();
-      return KeyEventResult.handled;
+  Object? _onTopButton(GizletButtonIntent intent) {
+    switch (intent.button) {
+      case GizletButton.down:
+        focusBody();
+        return true;
+      case GizletButton.up:
+        return true;
+      case GizletButton.left:
+      case GizletButton.right:
+        final step = intent.button == GizletButton.left ? -1 : 1;
+        final focused = tabNodes.indexWhere((tab) => tab.hasPrimaryFocus);
+        final next = ((focused < 0 ? section.index : focused) + step).clamp(
+          0,
+          tabNodes.length - 1,
+        );
+        tabNodes[next].requestFocus();
+        return true;
+      case GizletButton.b:
+        if (section != Section.add && player.isActive) {
+          player.stop();
+          return true;
+        }
+        return null;
+      default:
+        return null;
     }
-    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      return KeyEventResult.handled;
-    }
-    final step = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowLeft => -1,
-      LogicalKeyboardKey.arrowRight => 1,
-      _ => 0,
-    };
-    if (step != 0) {
-      final focused = tabNodes.indexWhere((tab) => tab.hasPrimaryFocus);
-      final next = ((focused < 0 ? section.index : focused) + step).clamp(
-        0,
-        tabNodes.length - 1,
-      );
-      tabNodes[next].requestFocus();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
   }
 
   @override
@@ -175,19 +175,23 @@ class _LiveShellState extends State<LiveShell> {
           Positioned.fill(child: _Backdrop(section: section)),
           Column(
             children: [
-              Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: onTopKey,
+              Actions(
+                actions: {
+                  GizletButtonIntent: CallbackAction<GizletButtonIntent>(
+                    onInvoke: _onTopButton,
+                  ),
+                },
                 child: FocusTraversalGroup(child: _topBar()),
               ),
               Expanded(
-                child: FocusScope(
-                  node: bodyScope,
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onKeyEvent: onBodyKey,
+                child: Actions(
+                  actions: {
+                    GizletButtonIntent: CallbackAction<GizletButtonIntent>(
+                      onInvoke: _onBodyButton,
+                    ),
+                  },
+                  child: FocusScope(
+                    node: bodyScope,
                     child: KeyedSubtree(key: ValueKey(section), child: _body()),
                   ),
                 ),

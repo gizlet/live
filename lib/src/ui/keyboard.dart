@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gizlet_device_input/gizlet_device_input.dart';
 
+import '../environment.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -49,6 +51,8 @@ class OnScreenKeyboard extends StatefulWidget {
 
 class _OnScreenKeyboardState extends State<OnScreenKeyboard>
     with SingleTickerProviderStateMixin {
+  static int _openCount = 0;
+
   final focusNode = FocusNode(debugLabel: 'keyboard');
   late final caret = AnimationController(
     vsync: this,
@@ -120,6 +124,8 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
   @override
   void initState() {
     super.initState();
+    _openCount++;
+    setGizletTextMode(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) focusNode.requestFocus();
     });
@@ -127,6 +133,8 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
 
   @override
   void dispose() {
+    _openCount = (_openCount - 1).clamp(0, _openCount);
+    setGizletTextMode(_openCount > 0);
     caret.dispose();
     focusNode.dispose();
     super.dispose();
@@ -201,40 +209,49 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
     if (value != null && value.isNotEmpty) setText(text + value);
   }
 
-  KeyEventResult onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.handled;
+  Object? _onButton(GizletButtonIntent intent) {
+    switch (intent.button) {
+      case GizletButton.left:
+      case GizletButton.right:
+        final length = rows[row].length;
+        final step = intent.button == GizletButton.left ? -1 : 1;
+        setState(() => column = (column + step) % length);
+      case GizletButton.up:
+        moveVertically(-1);
+      case GizletButton.down:
+        moveVertically(1);
+      case GizletButton.a:
+        press(rows[row][column]);
+      case GizletButton.b:
+        widget.onDone();
+      default:
+        return true;
+    }
+    return true;
+  }
+
+  KeyEventResult _onTextKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      final length = rows[row].length;
-      final step = key == LogicalKeyboardKey.arrowLeft ? -1 : 1;
-      setState(() => column = (column + step) % length);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowUp) {
-      moveVertically(-1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowDown) {
-      moveVertically(1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
-      press(rows[row][column]);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.escape) {
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed) {
       if (event is KeyDownEvent) widget.onDone();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.backspace) {
+    if (key == LogicalKeyboardKey.backspace &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed) {
       press(const _Key('', action: _Action.backspace));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.keyV &&
-        (keyboard.isMetaPressed || keyboard.isControlPressed)) {
+        (keyboard.isMetaPressed || keyboard.isControlPressed) &&
+        !keyboard.isAltPressed) {
       if (event is KeyDownEvent) paste();
       return KeyEventResult.handled;
     }
@@ -248,105 +265,112 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
       setText(text + character);
       return KeyEventResult.handled;
     }
-    return KeyEventResult.handled;
+    return KeyEventResult.ignored;
   }
 
   @override
   Widget build(BuildContext context) {
     final all = rows;
-    return Focus(
-      focusNode: focusNode,
-      onKeyEvent: onKey,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: const BoxDecoration(
-          color: Palette.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-          border: Border(top: BorderSide(color: Palette.outline)),
-          boxShadow: [BoxShadow(color: Colors.black87, blurRadius: 30)],
+    return Actions(
+      actions: {
+        GizletButtonIntent: CallbackAction<GizletButtonIntent>(
+          onInvoke: _onButton,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(
-                  widget.label,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Palette.muted,
+      },
+      child: Focus(
+        focusNode: focusNode,
+        onKeyEvent: _onTextKey,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: const BoxDecoration(
+            color: Palette.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+            border: Border(top: BorderSide(color: Palette.outline)),
+            boxShadow: [BoxShadow(color: Colors.black87, blurRadius: 30)],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    widget.label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Palette.muted,
+                    ),
                   ),
-                ),
-                const Spacer(),
-                Text(
-                  strings.keyboardHint,
-                  style: const TextStyle(fontSize: 10, color: Palette.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: Palette.background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Palette.accent, width: 1.5),
+                  const Spacer(),
+                  Text(
+                    strings.keyboardHint,
+                    style: const TextStyle(fontSize: 10, color: Palette.muted),
+                  ),
+                ],
               ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Row(
-                  children: [
-                    Text(
-                      text.isEmpty ? widget.placeholder : text,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: text.isEmpty ? Palette.muted : Palette.text,
-                      ),
-                    ),
-                    FadeTransition(
-                      opacity: caret,
-                      child: Container(
-                        width: 2,
-                        height: 18,
-                        margin: const EdgeInsets.only(left: 1),
-                        color: Palette.accent,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 6),
+              Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: Palette.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Palette.accent, width: 1.5),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (var r = 0; r < all.length; r++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    for (var c = 0; c < all[r].length; c++)
-                      Expanded(
-                        flex: all[r][c].flex,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: _KeyCap(
-                            keyCap: all[r][c],
-                            selected: r == row && c == column,
-                            onTap: () {
-                              setState(() {
-                                row = r;
-                                column = c;
-                              });
-                              press(all[r][c]);
-                            },
-                          ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: Row(
+                    children: [
+                      Text(
+                        text.isEmpty ? widget.placeholder : text,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: text.isEmpty ? Palette.muted : Palette.text,
                         ),
                       ),
-                  ],
+                      FadeTransition(
+                        opacity: caret,
+                        child: Container(
+                          width: 2,
+                          height: 18,
+                          margin: const EdgeInsets.only(left: 1),
+                          color: Palette.accent,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-          ],
+              const SizedBox(height: 8),
+              for (var r = 0; r < all.length; r++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      for (var c = 0; c < all[r].length; c++)
+                        Expanded(
+                          flex: all[r][c].flex,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: _KeyCap(
+                              keyCap: all[r][c],
+                              selected: r == row && c == column,
+                              onTap: () {
+                                setState(() {
+                                  row = r;
+                                  column = c;
+                                });
+                                press(all[r][c]);
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

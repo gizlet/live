@@ -7,9 +7,12 @@ own HLS, MP3 or AAC streams, or import an M3U playlist.
 
 Install Gizlet Live from its [Gizlet Store page](https://gizlet.io/github.com/gizlet/live).
 
-The whole UI works with the handheld's D-pad, A and B buttons. On a computer, the
-arrow keys, Enter and Escape do the same, and the add form also accepts typing
-and paste.
+The whole UI works with the handheld's D-pad, A and B buttons through
+[`gizlet/device-input`](https://github.com/gizlet/device-input). On a computer
+(Chrome preview or native macOS), the default keyboard controls are Arrows or
+W A S D for the D-pad, Space, Enter or K for A, and Backspace or J for B
+(Escape, Tab, F1–F12 and modifier keys are reserved for the browser and
+system). The add form also accepts typing and paste.
 
 ## Run on a computer
 
@@ -47,9 +50,10 @@ GStreamer libraries provided by Gizlet OS. Use Gizlet OS 0.4.12 or newer for
 handheld playback. Stream availability depends on the broadcaster and network.
 The handheld player stays at the live edge. It ignores the default video
 controller's seek requests, which can block the HLS pipeline during startup.
-The build also sends gamepad events through the same keyboard channel as
-`flutter-pi`, so Flutter receives them whether a gamepad or a USB keyboard is
-used first.
+The handheld runner (`flutter_gizlet` `v0.2.0`) links
+[`gizlet-device-input`](https://github.com/gizlet/device-input) `v1.4.2` and
+streams mapped controls over the `gizlet/input` event channel to
+`GizletInputScope`, respecting `GIZLET_INPUT_CONFIG` and `GIZLET_SWAP_AB`.
 
 The `.gzl` package is written under `dist/`. The Store package targets the
 handheld's ARM64 Linux runtime, including `flutter-pi` and its GStreamer
@@ -69,11 +73,16 @@ or `/codex-review` on its own line in a new pull request comment.
 
 ## Controls
 
-| Button | Lists | Fullscreen | Keyboard |
-| --- | --- | --- | --- |
-| D-pad | Move focus | Up/Down change channel | Move key |
-| A | Play, then fullscreen (TV) or stop (radio) | Toggle info | Type key |
-| B | Stop, then go to the tabs | Back | Done |
+| Button | Default keys | Lists | Fullscreen | Keyboard |
+| --- | --- | --- | --- | --- |
+| D-pad | Arrows, W A S D | Move focus | Change channel | Move key |
+| A | Space, Enter, K | Play, then fullscreen (TV) or stop (radio) | Toggle info | Type key |
+| B | Backspace, J | Stop, then go to the tabs | Back | Done |
+
+Escape, Tab, F1–F12 and modifier keys belong to the browser and the system and
+are never bound as Gizlet buttons. While the on-screen keyboard is open,
+printable keys type directly, Backspace deletes, Enter finishes, and
+Ctrl/Cmd+V pastes.
 
 ## Channels
 
@@ -96,7 +105,7 @@ Add tab. Entries in a group whose title contains "radio" become radio channels.
 
 ## Key files
 
-- `lib/src/app.dart`: app root, 640×480 canvas and key bindings.
+- `lib/src/app.dart`: app root, 640×480 canvas and `GizletInputScope`.
 - `assets/fonts/`: bundled fonts and their licenses.
 - `store/`: the full-bleed icon, repeating card shell pattern, and Store screenshot.
 - `lib/src/ui/shell.dart`: tabs, focus hand-off, hints and fullscreen.
