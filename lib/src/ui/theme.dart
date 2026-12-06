@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../channel.dart';
+import 'handheld.dart';
+
+export 'handheld.dart';
 
 abstract final class Palette {
   static const background = Color(0xFF0A0D16);
@@ -29,11 +32,8 @@ ThemeData liveTheme() {
     fontFamily: 'Inter',
     fontFamilyFallback: const ['DroidSansFallback'],
   );
-  return base.copyWith(
+  return handheldTheme(base).copyWith(
     scaffoldBackgroundColor: Palette.background,
-    focusColor: Colors.transparent,
-    hoverColor: Colors.transparent,
-    splashFactory: NoSplash.splashFactory,
     textTheme: base.textTheme.apply(
       bodyColor: Palette.text,
       displayColor: Palette.text,
@@ -62,13 +62,10 @@ class ChannelBadge extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.35),
-            blurRadius: size * 0.3,
-            offset: Offset(0, size * 0.08),
-          ),
-        ],
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.14),
+          width: 1,
+        ),
       ),
       child: Padding(
         padding: EdgeInsets.all(size * 0.12),
@@ -128,7 +125,7 @@ class ButtonGlyph extends StatelessWidget {
 }
 
 /// A focus-aware surface used for every D-pad target in the app.
-class FocusCard extends StatefulWidget {
+class FocusCard extends StatelessWidget {
   const FocusCard({
     super.key,
     required this.child,
@@ -157,48 +154,19 @@ class FocusCard extends StatefulWidget {
   final Gradient? gradient;
 
   @override
-  State<FocusCard> createState() => _FocusCardState();
-}
-
-class _FocusCardState extends State<FocusCard> {
-  bool focused = false;
-
-  @override
   Widget build(BuildContext context) {
-    return InkWell(
-      focusNode: widget.focusNode,
-      autofocus: widget.autofocus,
-      borderRadius: BorderRadius.circular(widget.radius),
-      onTap: widget.onActivate,
-      onFocusChange: (value) {
-        setState(() => focused = value);
-        widget.onFocus?.call(value);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOut,
-        padding: widget.padding,
-        decoration: BoxDecoration(
-          color: widget.gradient == null
-              ? (focused ? widget.focusColor : widget.color)
-              : null,
-          gradient: widget.gradient,
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(
-            color: focused ? widget.borderColor : Colors.transparent,
-            width: 2,
-          ),
-          boxShadow: focused
-              ? [
-                  BoxShadow(
-                    color: widget.borderColor.withValues(alpha: 0.28),
-                    blurRadius: 14,
-                  ),
-                ]
-              : null,
-        ),
-        child: widget.child,
-      ),
+    return HandheldFocusCard(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      onActivate: onActivate,
+      onFocus: onFocus,
+      padding: padding,
+      radius: radius,
+      color: color,
+      focusColor: focusColor,
+      borderColor: borderColor,
+      gradient: gradient,
+      child: child,
     );
   }
 }

@@ -11,16 +11,43 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 /// pipeline that also sends the sound to ALSA.
 class GizletVideoPlayer extends VideoPlayerPlatform {
   static const _channel = MethodChannel('flutter-pi/gstreamerVideoPlayer');
+  static int? _activePlayerId;
 
   static void register() => VideoPlayerPlatform.instance = GizletVideoPlayer();
 
-  /// A GStreamer pipeline description for [uri]: video to flutter-pi's
-  /// texture sink, sound to the default audio output.
+  /// A GStreamer pipeline description for [uri]: zero-copy DMA-BUF video
+  /// straight to flutter-pi's appsink (falling back to system memory when
+  /// needed), and sound to the default audio output.
   static String pipelineFor(String uri) {
     final quoted = uri.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
     return 'uridecodebin3 name=src uri="$quoted" '
-        '! video/x-raw ! queue ! videoconvert ! appsink sync=true name=sink '
+        '! queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 '
+        '! appsink sync=true name=sink '
         'src. ! audio/x-raw ! queue ! audioconvert ! audioresample ! autoaudiosink';
+  }
+
+  /// Requests direct DRM fullscreen video overlay presentation for [playerId].
+  /// Returns false gracefully on runners that do not support the extension.
+  static Future<bool> setFullscreenOverlay(int playerId, bool enabled) async {
+    try {
+      return await _channel.invokeMethod<bool>('setFullscreenOverlay', [
+            playerId,
+            enabled,
+          ]) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Requests direct DRM fullscreen overlay for the currently active video
+  /// player instance, if any.
+  static Future<bool> setActiveFullscreenOverlay(bool enabled) async {
+    final id = _activePlayerId;
+    if (id == null) return false;
+    return setFullscreenOverlay(id, enabled);
   }
 
   @override
@@ -34,12 +61,12 @@ class GizletVideoPlayer extends VideoPlayerPlatform {
   // ignore: deprecated_member_use
   Future<int?> create(DataSource dataSource) => _create(dataSource);
 
-  Future<int?> _create(DataSource source) {
+  Future<int?> _create(DataSource source) async {
     final uri = source.uri;
     if (uri == null) {
       throw UnsupportedError('Gizlet plays network and file URIs only.');
     }
-    return _channel.invokeMethod<int>('create', [
+    final id = await _channel.invokeMethod<int>('create', [
       null,
       null,
       null,
@@ -47,11 +74,19 @@ class GizletVideoPlayer extends VideoPlayerPlatform {
       source.httpHeaders.isEmpty ? null : source.httpHeaders,
       pipelineFor(uri),
     ]);
+    if (id != null) {
+      _activePlayerId = id;
+    }
+    return id;
   }
 
   @override
-  Future<void> dispose(int playerId) =>
-      _channel.invokeMethod<void>('dispose', playerId);
+  Future<void> dispose(int playerId) {
+    if (_activePlayerId == playerId) {
+      _activePlayerId = null;
+    }
+    return _channel.invokeMethod<void>('dispose', playerId);
+  }
 
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) =>

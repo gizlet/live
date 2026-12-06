@@ -456,26 +456,28 @@ class _VideoSurfaceState extends State<VideoSurface> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    return ColoredBox(
-      color: Colors.black,
-      child: ValueListenableBuilder(
-        valueListenable: controller,
-        builder: (context, value, _) {
-          final ratio = value.isInitialized && value.aspectRatio > 0
-              ? value.aspectRatio
-              : 16 / 9;
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              AspectRatio(aspectRatio: ratio, child: VideoPlayer(controller)),
-              if (value.isBuffering)
-                const SizedBox.square(
-                  dimension: 26,
-                  child: CircularProgressIndicator(strokeWidth: 2.4),
-                ),
-            ],
-          );
-        },
+    return RepaintBoundary(
+      child: ColoredBox(
+        color: Colors.black,
+        child: ValueListenableBuilder(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            final ratio = value.isInitialized && value.aspectRatio > 0
+                ? value.aspectRatio
+                : 16 / 9;
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                AspectRatio(aspectRatio: ratio, child: VideoPlayer(controller)),
+                if (value.isBuffering)
+                  const SizedBox.square(
+                    dimension: 26,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -561,12 +563,14 @@ class _TvPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: Palette.outline, width: 1),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(1),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
               child: KeyedSubtree(
                 key: ValueKey(
                   '${showsPlaying ? playing.id : focused.id}'

@@ -172,46 +172,58 @@ class _LiveShellState extends State<LiveShell> {
       listenable: Listenable.merge([library, player]),
       builder: (context, _) => Stack(
         children: [
-          Positioned.fill(child: _Backdrop(section: section)),
-          Column(
-            children: [
-              Actions(
-                actions: {
-                  GizletButtonIntent: CallbackAction<GizletButtonIntent>(
-                    onInvoke: _onTopButton,
-                  ),
-                },
-                child: FocusTraversalGroup(child: _topBar()),
-              ),
-              Expanded(
-                child: Actions(
-                  actions: {
-                    GizletButtonIntent: CallbackAction<GizletButtonIntent>(
-                      onInvoke: _onBodyButton,
+          Visibility(
+            visible: !fullscreen,
+            maintainState: true,
+            child: Stack(
+              children: [
+                Positioned.fill(child: _Backdrop(section: section)),
+                Column(
+                  children: [
+                    Actions(
+                      actions: {
+                        GizletButtonIntent: CallbackAction<GizletButtonIntent>(
+                          onInvoke: _onTopButton,
+                        ),
+                      },
+                      child: FocusTraversalGroup(child: _topBar()),
                     ),
-                  },
-                  child: FocusScope(
-                    node: bodyScope,
-                    child: KeyedSubtree(key: ValueKey(section), child: _body()),
+                    Expanded(
+                      child: Actions(
+                        actions: {
+                          GizletButtonIntent:
+                              CallbackAction<GizletButtonIntent>(
+                                onInvoke: _onBodyButton,
+                              ),
+                        },
+                        child: FocusScope(
+                          node: bodyScope,
+                          child: KeyedSubtree(
+                            key: ValueKey(section),
+                            child: _body(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    _hintBar(),
+                  ],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 40,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: toast == null
+                            ? const SizedBox.shrink()
+                            : _Toast(key: ValueKey(toast), message: toast!),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              _hintBar(),
-            ],
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 40,
-            child: IgnorePointer(
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: toast == null
-                      ? const SizedBox.shrink()
-                      : _Toast(key: ValueKey(toast), message: toast!),
-                ),
-              ),
+              ],
             ),
           ),
           if (fullscreen)
@@ -379,21 +391,22 @@ class _Backdrop extends StatelessWidget {
       Section.radio => Palette.accentAlt,
       Section.add => Palette.success,
     };
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      decoration: BoxDecoration(
-        color: Palette.background,
-        gradient: RadialGradient(
-          center: const Alignment(-0.9, -1.1),
-          radius: 1.3,
-          colors: [tint.withValues(alpha: 0.18), Palette.background],
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Palette.background,
+          gradient: RadialGradient(
+            center: const Alignment(-0.9, -1.1),
+            radius: 1.3,
+            colors: [tint.withValues(alpha: 0.18), Palette.background],
+          ),
         ),
       ),
     );
   }
 }
 
-class _TabChip extends StatefulWidget {
+class _TabChip extends StatelessWidget {
   const _TabChip({
     required this.focusNode,
     required this.icon,
@@ -411,63 +424,34 @@ class _TabChip extends StatefulWidget {
   final VoidCallback onActivate;
 
   @override
-  State<_TabChip> createState() => _TabChipState();
-}
-
-class _TabChipState extends State<_TabChip> {
-  bool focused = false;
-
-  @override
   Widget build(BuildContext context) {
-    final selected = widget.selected;
-    return InkWell(
-      focusNode: widget.focusNode,
-      borderRadius: BorderRadius.circular(16),
-      onTap: widget.onActivate,
-      onFocusChange: (value) {
-        setState(() => focused = value);
-        if (value) widget.onFocus();
+    return HandheldFocusCard(
+      focusNode: focusNode,
+      height: 30,
+      radius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      color: Colors.transparent,
+      focusColor: Palette.raised,
+      borderColor: Colors.white,
+      gradient: selected ? Palette.accentGradient : null,
+      onActivate: onActivate,
+      onFocus: (value) {
+        if (value) onFocus();
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          gradient: selected ? Palette.accentGradient : null,
-          color: selected ? null : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: focused ? Colors.white : Colors.transparent,
-            width: 2,
-          ),
-          boxShadow: focused
-              ? [
-                  BoxShadow(
-                    color: Palette.accent.withValues(alpha: 0.5),
-                    blurRadius: 12,
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              widget.icon,
-              size: 15,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: selected ? Colors.white : Palette.muted),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
               color: selected ? Colors.white : Palette.muted,
             ),
-            const SizedBox(width: 5),
-            Text(
-              widget.label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : Palette.muted,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -578,8 +562,7 @@ class _Toast extends StatelessWidget {
       decoration: BoxDecoration(
         color: Palette.raised,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Palette.outline),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 16)],
+        border: Border.all(color: Palette.accent, width: 1.5),
       ),
       child: Text(
         message,

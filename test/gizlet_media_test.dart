@@ -24,4 +24,40 @@ void main() {
 
     expect(calls, ['play', 'pause']);
   });
+
+  test('builds a zero-copy DMABuf-friendly GStreamer pipeline', () {
+    final pipeline = GizletVideoPlayer.pipelineFor(
+      'https://example.com/live.m3u8',
+    );
+    expect(pipeline, contains('uridecodebin3 name=src'));
+    expect(pipeline, contains('appsink sync=true name=sink'));
+    expect(pipeline, contains('autoaudiosink'));
+    expect(pipeline, isNot(contains('videoconvert')));
+    expect(pipeline, isNot(contains('! video/x-raw !')));
+  });
+
+  test(
+    'invokes setFullscreenOverlay and degrades cleanly when unsupported',
+    () async {
+      const channel = MethodChannel('flutter-pi/gstreamerVideoPlayer');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <(String, Object?)>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add((call.method, call.arguments));
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      expect(await GizletVideoPlayer.setFullscreenOverlay(9, true), isTrue);
+      expect(calls, hasLength(1));
+      expect(calls.single.$1, 'setFullscreenOverlay');
+      expect(calls.single.$2, [9, true]);
+
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw MissingPluginException('unsupported');
+      });
+      expect(await GizletVideoPlayer.setFullscreenOverlay(9, true), isFalse);
+    },
+  );
 }

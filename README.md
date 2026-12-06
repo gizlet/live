@@ -37,23 +37,27 @@ audio-only HLS such as the CNR stations. The macOS and handheld builds can.
 
 ## Build for Gizlet
 
-Run this on ARM64 Ubuntu 24.04 or Debian 13 with `sudo`, `git` and `curl`:
+Run this on ARM64 Linux with `git`, `curl`, `unzip`, `xz` (`xz-utils`), and `strings` (`binutils`):
 
 ```sh
 ./scripts/dev.sh package
 ```
 
-The package command bootstraps Flutter 3.47.0 unless `FLUTTER_SDK` is set.
+The package command bootstraps Flutter 3.47.0 unless `FLUTTER_SDK` is set, and
+packages the app with `flutter_gizlet` `v0.3.0` (`--logical-size=640x480` so
+the handheld display controller scales the 640×480 canvas to the panel in
+hardware).
 
-The build enables the audio and video plugins in `flutter-pi` and links to the
-GStreamer libraries provided by Gizlet OS. Use Gizlet OS 0.4.12 or newer for
-handheld playback. Stream availability depends on the broadcaster and network.
-The handheld player stays at the live edge. It ignores the default video
-controller's seek requests, which can block the HLS pipeline during startup.
-The handheld runner (`flutter_gizlet` `v0.2.0`) links
-[`gizlet-device-input`](https://github.com/gizlet/device-input) `v1.4.2` and
-streams mapped controls over the `gizlet/input` event channel to
+The runner (`gizlet/flutter-pi`) enables GStreamer audio/video playback with
+DMA-BUF zero-copy and fullscreen DRM video overlay, links against the
+GStreamer libraries in Gizlet OS Runtime 1, and links
+[`gizlet-device-input`](https://github.com/gizlet/device-input) `v1.4.2` to
+stream mapped controls over the `gizlet/input` event channel to
 `GizletInputScope`, respecting `GIZLET_INPUT_CONFIG` and `GIZLET_SWAP_AB`.
+Use Gizlet OS 0.4.12 or newer for handheld playback. Stream availability
+depends on the broadcaster and network. The handheld player stays at the live
+edge and ignores the default video controller's seek requests, which can block
+the HLS pipeline during startup.
 
 The `.gzl` package is written under `dist/`. The Store package targets the
 handheld's ARM64 Linux runtime, including `flutter-pi` and its GStreamer
