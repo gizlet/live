@@ -50,6 +50,10 @@ fi
 
 packager="$scratch/flutter_gizlet"
 flutter_gizlet_commit=4393d2ccf8026588d5bc59b09270f920d4f7a769
+if ! command -v xz >/dev/null || ! command -v strings >/dev/null; then
+  sudo apt-get update -q
+  sudo apt-get install -yq --no-install-recommends xz-utils binutils
+fi
 git init -q "$packager"
 git -C "$packager" fetch -q --depth 1 https://github.com/gizlet/flutter_gizlet.git \
   "$flutter_gizlet_commit"

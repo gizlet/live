@@ -37,7 +37,7 @@ audio-only HLS such as the CNR stations. The macOS and handheld builds can.
 
 ## Build for Gizlet
 
-Run this on ARM64 Linux with `git`, `curl`, and `unzip`:
+Run this on ARM64 Linux with `git`, `curl`, `unzip`, `xz` (`xz-utils`), and `strings` (`binutils`):
 
 ```sh
 ./scripts/dev.sh package
