@@ -285,8 +285,7 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
           decoration: const BoxDecoration(
             color: Palette.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-            border: Border(top: BorderSide(color: Palette.outline)),
-            boxShadow: [BoxShadow(color: Colors.black87, blurRadius: 30)],
+            border: Border(top: BorderSide(color: Palette.outline, width: 1.5)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -394,8 +393,7 @@ class _KeyCap extends StatelessWidget {
     final done = keyCap.action == _Action.done;
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
+      child: Container(
         height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(

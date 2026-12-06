@@ -17,6 +17,7 @@ class LivePlayer extends ChangeNotifier {
   PlaybackStatus status = PlaybackStatus.idle;
   String? error;
   int _generation = 0;
+  bool _fullscreenOverlay = false;
 
   bool get isActive => status != PlaybackStatus.idle;
 
@@ -91,6 +92,21 @@ class LivePlayer extends ChangeNotifier {
     _release();
   }
 
+  Future<void> setFullscreenOverlay(bool enabled) async {
+    if (!isGizletDevice()) return;
+    final current = controller;
+    final want =
+        enabled &&
+        status == PlaybackStatus.playing &&
+        current != null &&
+        current.value.isInitialized;
+    if (_fullscreenOverlay == want) return;
+    _fullscreenOverlay = want;
+    final applied = await GizletVideoPlayer.setActiveFullscreenOverlay(want);
+    if (controller != current) return;
+    _fullscreenOverlay = want && applied;
+  }
+
   Future<void> stop() async {
     _generation++;
     _release();
@@ -105,9 +121,15 @@ class LivePlayer extends ChangeNotifier {
     _radio = null;
     radio?.dispose().then((_) {}, onError: (Object _) {});
     final previous = controller;
+    final hadOverlay = _fullscreenOverlay;
+    _fullscreenOverlay = false;
     controller = null;
     if (previous == null) return;
     previous.removeListener(_onControllerChanged);
+    if (hadOverlay) {
+      GizletVideoPlayer.setActiveFullscreenOverlay(false)
+          .then((_) {}, onError: (Object _) {});
+    }
     previous.dispose().then((_) {}, onError: (Object _) {});
   }
 

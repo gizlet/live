@@ -49,21 +49,16 @@ if [[ "$mode" == test ]]; then
 fi
 
 packager="$scratch/flutter_gizlet"
-flutter_gizlet_commit=6603bbe9d5d6978ffdba2d734aa86ec58715d0da
+flutter_gizlet_commit=4393d2ccf8026588d5bc59b09270f920d4f7a769
 git init -q "$packager"
 git -C "$packager" fetch -q --depth 1 https://github.com/gizlet/flutter_gizlet.git \
   "$flutter_gizlet_commit"
 git -C "$packager" checkout -q --detach FETCH_HEAD
 test "$(git -C "$packager" rev-parse HEAD)" = "$flutter_gizlet_commit"
-git -C "$packager" apply "$root/tool/media-runtime.patch"
-bash "$packager/tool/native-dependencies.sh" \
-  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-GIZLET_VIDEO_BUFFERING_PATCH="$root/tool/video-buffering.patch" \
-  bash "$packager/tool/build-runtime.sh" "$scratch/runtime"
 (cd "$packager" && "$dart" pub get)
 "$dart" --packages="$packager/.dart_tool/package_config.json" \
   "$packager/bin/flutter_gizlet.dart" build --arch=arm64 --cpu=generic --release \
-  --output dist --runtime "$scratch/runtime/flutter-gizlet-runtime-arm64.zip"
+  --logical-size=640x480 --output dist
 
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("gizlet.toml", "rb"))["version"])')
 package="dist/io.gizlet.live-$version-aarch64-unknown-linux-gnu-lite.gzl"
@@ -81,6 +76,7 @@ if actual != sys.argv[1]:
     sys.exit(f'Packaged version {actual!r} differs from gizlet.toml {sys.argv[1]!r}')
 PY
   test -s runtime-notices/gizlet-device-input.txt
+  test "$(cat flutter-pi.conf)" = 'logical_size=640x480'
   strings flutter-pi > "$scratch/runner-strings"
   grep -Fx 'gizlet/input' "$scratch/runner-strings"
   grep -Fx 'gizlet input' "$scratch/runner-strings"

@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 /// Animated equalizer bars. The motion is decorative; it is not driven by audio.
-class EqualizerBars extends StatefulWidget {
+/// Isolated inside a [RepaintBoundary] and throttled to 24 FPS for handhelds.
+class EqualizerBars extends StatelessWidget {
   const EqualizerBars({
     super.key,
     this.color = Palette.live,
@@ -22,48 +23,16 @@ class EqualizerBars extends StatefulWidget {
   final bool active;
 
   @override
-  State<EqualizerBars> createState() => _EqualizerBarsState();
-}
-
-class _EqualizerBarsState extends State<EqualizerBars>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) controller.repeat();
-  }
-
-  @override
-  void didUpdateWidget(EqualizerBars oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.active && !controller.isAnimating) controller.repeat();
-    if (!widget.active && controller.isAnimating) controller.stop();
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) => CustomPaint(
-          painter: _BarsPainter(
-            t: controller.value,
-            bars: widget.bars,
-            color: widget.color,
-          ),
+      width: width,
+      height: height,
+      child: HandheldThrottledAnimation(
+        period: const Duration(milliseconds: 2400),
+        active: active,
+        fps: 24,
+        builder: (context, phase, _) => CustomPaint(
+          painter: _BarsPainter(t: phase, bars: bars, color: color),
         ),
       ),
     );
@@ -108,7 +77,8 @@ class _BarsPainter extends CustomPainter {
 }
 
 /// Pulsing rings that surround the station badge while radio plays.
-class RadioHalo extends StatefulWidget {
+/// Isolated inside a [RepaintBoundary] and throttled to 24 FPS for handhelds.
+class RadioHalo extends StatelessWidget {
   const RadioHalo({
     super.key,
     required this.color,
@@ -123,50 +93,22 @@ class RadioHalo extends StatefulWidget {
   final double size;
 
   @override
-  State<RadioHalo> createState() => _RadioHaloState();
-}
-
-class _RadioHaloState extends State<RadioHalo>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.active) controller.repeat();
-  }
-
-  @override
-  void didUpdateWidget(RadioHalo oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.active && !controller.isAnimating) controller.repeat();
-    if (!widget.active && controller.isAnimating) controller.stop();
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return SizedBox.square(
-      dimension: widget.size,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, child) => CustomPaint(
+      dimension: size,
+      child: HandheldThrottledAnimation(
+        period: const Duration(seconds: 3),
+        active: active,
+        fps: 24,
+        builder: (context, phase, child) => CustomPaint(
           painter: _HaloPainter(
-            t: widget.active ? controller.value : 0,
-            color: widget.color,
-            active: widget.active,
+            t: active ? phase : 0,
+            color: color,
+            active: active,
           ),
           child: child,
         ),
-        child: Center(child: widget.child),
+        child: Center(child: child),
       ),
     );
   }

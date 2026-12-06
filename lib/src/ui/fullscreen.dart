@@ -35,6 +35,7 @@ class _FullscreenViewState extends State<FullscreenView> {
   @override
   void initState() {
     super.initState();
+    widget.player.addListener(_syncOverlay);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) focusNode.requestFocus();
     });
@@ -42,17 +43,43 @@ class _FullscreenViewState extends State<FullscreenView> {
   }
 
   @override
+  void didUpdateWidget(FullscreenView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      oldWidget.player.removeListener(_syncOverlay);
+      oldWidget.player.setFullscreenOverlay(false);
+      widget.player.addListener(_syncOverlay);
+      _syncOverlay();
+    }
+  }
+
+  @override
   void dispose() {
     hideTimer?.cancel();
+    widget.player.removeListener(_syncOverlay);
+    widget.player.setFullscreenOverlay(false);
     focusNode.dispose();
     super.dispose();
+  }
+
+  void _syncOverlay() {
+    if (!mounted) return;
+    final wantOverlay =
+        !overlay &&
+        widget.player.status == PlaybackStatus.playing &&
+        widget.player.controller != null;
+    widget.player.setFullscreenOverlay(wantOverlay);
   }
 
   void reveal() {
     hideTimer?.cancel();
     if (!overlay) setState(() => overlay = true);
+    _syncOverlay();
     hideTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => overlay = false);
+      if (mounted) {
+        setState(() => overlay = false);
+        _syncOverlay();
+      }
     });
   }
 
@@ -81,6 +108,7 @@ class _FullscreenViewState extends State<FullscreenView> {
         if (overlay) {
           hideTimer?.cancel();
           setState(() => overlay = false);
+          _syncOverlay();
         } else {
           reveal();
         }
@@ -133,10 +161,8 @@ class _FullscreenViewState extends State<FullscreenView> {
               fit: StackFit.expand,
               children: [
                 content,
-                AnimatedOpacity(
-                  opacity: overlay ? 1 : 0,
-                  duration: const Duration(milliseconds: 250),
-                  child: Column(
+                if (overlay)
+                  Column(
                     children: [
                       Container(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
@@ -233,7 +259,6 @@ class _FullscreenViewState extends State<FullscreenView> {
                       ),
                     ],
                   ),
-                ),
               ],
             ),
           ),

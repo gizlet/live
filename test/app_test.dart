@@ -9,6 +9,7 @@ import 'package:gizlet_live/src/channel.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/presets.dart';
+import 'package:gizlet_live/src/ui/browser.dart';
 import 'package:gizlet_live/src/ui/fullscreen.dart';
 import 'package:gizlet_live/src/ui/keyboard.dart';
 import 'package:gizlet_live/src/ui/shell.dart';
@@ -261,20 +262,11 @@ void main() {
     await tapButton(tester, states, GizletButton.right);
     expect(played.last.id, tvChannels[1].id);
 
-    expect(
-      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
-      1,
-    );
+    expect(find.byType(LivePill), findsOneWidget);
     await tapButton(tester, states, GizletButton.a);
-    expect(
-      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
-      0,
-    );
+    expect(find.byType(LivePill), findsNothing);
     await tapButton(tester, states, GizletButton.a);
-    expect(
-      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
-      1,
-    );
+    expect(find.byType(LivePill), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 100));
