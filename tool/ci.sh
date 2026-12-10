@@ -49,7 +49,7 @@ if [[ "$mode" == test ]]; then
 fi
 
 packager="$scratch/flutter_gizlet"
-flutter_gizlet_commit=4393d2ccf8026588d5bc59b09270f920d4f7a769
+flutter_gizlet_commit=c9026dd83459801e0740d4ac8f11d87ef1d00e05
 if ! command -v xz >/dev/null || ! command -v strings >/dev/null; then
   sudo apt-get update -q
   sudo apt-get install -yq --no-install-recommends xz-utils binutils
