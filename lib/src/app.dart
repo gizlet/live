@@ -4,6 +4,7 @@ import 'package:gizlet_device_input/gizlet_device_input.dart';
 import 'desktop_input.dart';
 import 'environment.dart';
 import 'library.dart';
+import 'media_session.dart';
 import 'player.dart';
 import 'storage/storage.dart';
 import 'ui/shell.dart';
@@ -30,6 +31,7 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
   DesktopGizletInput? _desktopInput;
   late final GizletInput input = _resolveInput();
   final player = LivePlayer();
+  late final media = LiveMediaSession(library: library, player: player);
 
   GizletInput _resolveInput() {
     if (widget.input != null) return widget.input!;
@@ -43,11 +45,13 @@ class _GizletLiveAppState extends State<GizletLiveApp> {
   void initState() {
     super.initState();
     loadLibrary = library.load();
+    media.start();
   }
 
   @override
   void dispose() {
     _desktopInput?.dispose();
+    media.dispose();
     player.dispose();
     library.dispose();
     super.dispose();

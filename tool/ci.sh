@@ -49,7 +49,7 @@ if [[ "$mode" == test ]]; then
 fi
 
 packager="$scratch/flutter_gizlet"
-flutter_gizlet_commit=c9026dd83459801e0740d4ac8f11d87ef1d00e05
+flutter_gizlet_commit=137aed3164586e1c0ec4191355555bc521e55864
 if ! command -v xz >/dev/null || ! command -v strings >/dev/null; then
   sudo apt-get update -q
   sudo apt-get install -yq --no-install-recommends xz-utils binutils
@@ -59,7 +59,8 @@ git -C "$packager" fetch -q --depth 1 https://github.com/gizlet/flutter_gizlet.g
   "$flutter_gizlet_commit"
 git -C "$packager" checkout -q --detach FETCH_HEAD
 test "$(git -C "$packager" rev-parse HEAD)" = "$flutter_gizlet_commit"
-(cd "$packager" && "$dart" pub get)
+# flutter_gizlet depends on the Flutter SDK (its media library), so pub runs through flutter.
+(cd "$packager" && "$flutter" pub get)
 "$dart" --packages="$packager/.dart_tool/package_config.json" \
   "$packager/bin/flutter_gizlet.dart" build --arch=arm64 --cpu=generic --release \
   --logical-size=640x480 --output dist
@@ -75,9 +76,12 @@ import json
 import sys
 from pathlib import Path
 
-actual = json.loads(Path('manifest.json').read_text())['version']
+manifest = json.loads(Path('manifest.json').read_text())
+actual = manifest['version']
 if actual != sys.argv[1]:
     sys.exit(f'Packaged version {actual!r} differs from gizlet.toml {sys.argv[1]!r}')
+if manifest.get('background') != ['audio']:
+    sys.exit(f'manifest.json background is {manifest.get("background")!r}, expected ["audio"]')
 PY
   test -s runtime-notices/gizlet-device-input.txt
   test "$(cat flutter-pi.conf)" = 'logical_size=640x480'
@@ -86,4 +90,6 @@ PY
   grep -Fx 'gizlet input' "$scratch/runner-strings"
   grep -Fx 'flutter-pi/gstreamerVideoPlayer' "$scratch/runner-strings"
   grep -Fx 'xyz.luan/audioplayers' "$scratch/runner-strings"
+  grep -Fx 'gizlet/media' "$scratch/runner-strings"
+  grep -Fx 'gizlet/media/events' "$scratch/runner-strings"
 )

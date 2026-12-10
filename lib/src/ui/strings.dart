@@ -19,6 +19,7 @@ class Strings {
   String get tv => _('电视', 'TV');
   String get radio => _('电台', 'Radio');
   String get add => _('添加', 'Add');
+  String get channels => _('频道', 'Channels');
   String get play => _('播放', 'Play');
   String get stop => _('停止', 'Stop');
   String get back => _('返回', 'Back');
