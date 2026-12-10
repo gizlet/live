@@ -11,3 +11,11 @@ bool isGizletDevice() => backend.isGizletDevice();
 /// Whether Gizlet's device-input source is active on this host (the handheld
 /// runner's `gizlet/input` channel or the browser page's `gizletInput`).
 bool hasGizletInput() => backend.hasGizletInput();
+
+/// Test hook for simulating the browser virtual-gamepad path in widget tests.
+bool Function()? debugBrowserKeyboardGamepad;
+
+/// Whether the browser's `gizletInput` host currently claims the keyboard as a
+/// virtual gamepad (loaded with no standard gamepad connected).
+bool isBrowserKeyboardGamepad() =>
+    debugBrowserKeyboardGamepad?.call() ?? backend.isBrowserKeyboardGamepad();

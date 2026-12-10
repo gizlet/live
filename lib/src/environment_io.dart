@@ -10,3 +10,5 @@ bool isGizletDevice() =>
     (Platform.environment['GIZLET_APP_DIR']?.isNotEmpty ?? false);
 
 bool hasGizletInput() => isGizletDevice();
+
+bool isBrowserKeyboardGamepad() => false;

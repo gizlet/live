@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:gizlet_device_input/gizlet_device_input.dart';
 
 import '../desktop_input.dart';
+import '../environment.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -234,10 +235,12 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
       if (event is KeyDownEvent) paste();
       return KeyEventResult.handled;
     }
-    // When the desktop fallback maps the keyboard as a virtual gamepad, leave
-    // non-modifier keys to DesktopGizletInput so D-pad/A/B drive this keyboard
-    // without colliding with direct text entry.
-    if (DesktopGizletInput.isActive) return KeyEventResult.ignored;
+    // When the desktop fallback or browser gizlet-input host claims the
+    // keyboard as a virtual gamepad, leave non-modifier keys to that host so
+    // D-pad/A/B drive this keyboard without colliding with direct text entry.
+    if (DesktopGizletInput.isActive || isBrowserKeyboardGamepad()) {
+      return KeyEventResult.ignored;
+    }
     if ((key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter) &&
         !keyboard.isMetaPressed &&
