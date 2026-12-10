@@ -1,5 +1,6 @@
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
+
+import 'package:web/web.dart' as web;
 
 @JS('globalThis.gizletInput')
 external JSObject? get _gizletInput;
@@ -10,9 +11,13 @@ bool isGizletDevice() => false;
 
 bool hasGizletInput() => _gizletInput != null;
 
-void setGizletTextMode(bool on) {
-  final input = _gizletInput;
-  if (input != null && input.has('setTextMode')) {
-    input.callMethod('setTextMode'.toJS, on.toJS);
+bool isBrowserKeyboardGamepad() {
+  if (_gizletInput == null) return false;
+  final pads = web.window.navigator.getGamepads().toDart;
+  for (final pad in pads) {
+    if (pad != null && pad.connected && pad.mapping == 'standard') {
+      return false;
+    }
   }
+  return true;
 }

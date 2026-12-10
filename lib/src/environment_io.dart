@@ -11,4 +11,4 @@ bool isGizletDevice() =>
 
 bool hasGizletInput() => isGizletDevice();
 
-void setGizletTextMode(bool on) {}
+bool isBrowserKeyboardGamepad() => false;

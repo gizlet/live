@@ -92,11 +92,11 @@ packages:
     dependency: "direct main"
     description:
       path: dart
-      ref: "v1.4.2"
-      resolved-ref: e02811147e741d05b693f9f9082a602999cc44ac
+      ref: "v2.0.0"
+      resolved-ref: "3064680d63a1ab5577cecf3349faa5725e37b79e"
       url: "https://github.com/gizlet/device-input"
     source: git
-    version: "1.4.2"
+    version: "2.0.0"
   html:
     dependency: transitive
     description:

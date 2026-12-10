@@ -37,7 +37,7 @@ dependencies:
   gizlet_device_input:
     git:
       url: https://github.com/gizlet/device-input
-      ref: v1.4.2
+      ref: v2.0.0
       path: dart
   video_player: ^2.14.1
   web: ^1.1.2

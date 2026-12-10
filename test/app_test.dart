@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gizlet_device_input/gizlet_device_input.dart';
 import 'package:gizlet_live/src/app.dart';
 import 'package:gizlet_live/src/channel.dart';
+import 'package:gizlet_live/src/environment.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/presets.dart';
@@ -376,30 +377,37 @@ void main() {
       await pressKey(LogicalKeyboardKey.keyK);
       expect(find.byType(OnScreenKeyboard), findsOneWidget);
 
-      // In text mode, j/k/w/a/s/d/backspace type instead of firing Gizlet buttons.
-      await type(tester, 'https://');
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ, character: 'j');
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK, character: 'k');
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-      await type(tester, '.example.com/live.m3u8x');
-      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-      await tester.pump();
+      // On the desktop path without a gamepad, the keyboard stays a virtual
+      // gamepad even while OnScreenKeyboard is open (WASD/Arrows move, K/Space/
+      // Enter press the selected key, J/Backspace act as B to close).
+      await pressKey(LogicalKeyboardKey.arrowUp);
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyK); // "https://"
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyA);
+      await pressKey(LogicalKeyboardKey.space); // "q"
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.enter); // ".com"
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(find.byType(OnScreenKeyboard), findsOneWidget);
 
-      await pressKey(LogicalKeyboardKey.enter);
+      await pressKey(LogicalKeyboardKey.keyJ);
       expect(find.byType(OnScreenKeyboard), findsNothing);
-      expect(find.text('https://jk.example.com/live.m3u8'), findsOneWidget);
+      expect(find.text('https://q.com'), findsOneWidget);
 
       await pressKey(LogicalKeyboardKey.keyS);
       await pressKey(LogicalKeyboardKey.keyS);
       await pressKey(LogicalKeyboardKey.space);
 
-      expect(storage.values['library'], contains('jk.example.com/live.m3u8'));
-      expect(find.text('jk.example.com'), findsWidgets);
+      expect(storage.values['library'], contains('https://q.com'));
+      expect(find.text('q.com'), findsWidgets);
 
       // B via J and Backspace returns focus to the tabs.
       await pressKey(LogicalKeyboardKey.keyJ);
@@ -409,6 +417,58 @@ void main() {
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
 
       await tester.pump(const Duration(seconds: 3));
+    },
+  );
+
+  testWidgets(
+    'browser virtual-gamepad host suppresses direct typing on OnScreenKeyboard',
+    (tester) async {
+      debugBrowserKeyboardGamepad = () => true;
+      addTearDown(() => debugBrowserKeyboardGamepad = null);
+
+      final storage = MemoryStorage();
+      final states = StreamController<GizletInputState>();
+      addTearDown(states.close);
+
+      await tester.pumpWidget(
+        GizletLiveApp(storage: storage, input: GizletInput(states.stream)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tapButton(tester, states, GizletButton.up);
+      await tapButton(tester, states, GizletButton.right);
+      await tapButton(tester, states, GizletButton.right);
+      await tapButton(tester, states, GizletButton.down);
+      await tapButton(tester, states, GizletButton.down);
+      await tapButton(tester, states, GizletButton.a);
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+
+      // Mapped keys and direct characters must not type or close via _onTextKey
+      // while the browser gizlet-input host owns the keyboard as a gamepad.
+      await type(tester, 'abc');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ, character: 'j');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK, character: 'k');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.byType(OnScreenKeyboard), findsOneWidget);
+      expect(find.text('abc'), findsNothing);
+
+      // GizletButtonIntent from the browser host still drives the keyboard.
+      await tapButton(tester, states, GizletButton.up);
+      await tapButton(tester, states, GizletButton.up);
+      await tapButton(tester, states, GizletButton.a);
+      expect(find.text('https://'), findsWidgets);
+
+      // Once a standard gamepad connects in the browser, direct typing resumes.
+      debugBrowserKeyboardGamepad = () => false;
+      await type(tester, 'ok.com');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(OnScreenKeyboard), findsNothing);
+      expect(find.text('https://ok.com'), findsOneWidget);
     },
   );
 }

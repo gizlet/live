@@ -1,4 +1,3 @@
-import 'desktop_input.dart';
 import 'environment_io.dart'
     if (dart.library.js_interop) 'environment_web.dart'
     as backend;
@@ -13,9 +12,10 @@ bool isGizletDevice() => backend.isGizletDevice();
 /// runner's `gizlet/input` channel or the browser page's `gizletInput`).
 bool hasGizletInput() => backend.hasGizletInput();
 
-/// Tells the browser or desktop input host whether a text-entry overlay is
-/// active so typing does not fire Gizlet buttons.
-void setGizletTextMode(bool on) {
-  backend.setGizletTextMode(on);
-  DesktopGizletInput.setTextMode(on);
-}
+/// Test hook for simulating the browser virtual-gamepad path in widget tests.
+bool Function()? debugBrowserKeyboardGamepad;
+
+/// Whether the browser's `gizletInput` host currently claims the keyboard as a
+/// virtual gamepad (loaded with no standard gamepad connected).
+bool isBrowserKeyboardGamepad() =>
+    debugBrowserKeyboardGamepad?.call() ?? backend.isBrowserKeyboardGamepad();
