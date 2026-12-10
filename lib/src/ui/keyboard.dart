@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gizlet_device_input/gizlet_device_input.dart';
 
-import '../environment.dart';
+import '../desktop_input.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -51,8 +51,6 @@ class OnScreenKeyboard extends StatefulWidget {
 
 class _OnScreenKeyboardState extends State<OnScreenKeyboard>
     with SingleTickerProviderStateMixin {
-  static int _openCount = 0;
-
   final focusNode = FocusNode(debugLabel: 'keyboard');
   late final caret = AnimationController(
     vsync: this,
@@ -124,8 +122,6 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
   @override
   void initState() {
     super.initState();
-    _openCount++;
-    setGizletTextMode(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) focusNode.requestFocus();
     });
@@ -133,8 +129,6 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
 
   @override
   void dispose() {
-    _openCount = (_openCount - 1).clamp(0, _openCount);
-    setGizletTextMode(_openCount > 0);
     caret.dispose();
     focusNode.dispose();
     super.dispose();
@@ -234,6 +228,16 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
+    if (key == LogicalKeyboardKey.keyV &&
+        (keyboard.isMetaPressed || keyboard.isControlPressed) &&
+        !keyboard.isAltPressed) {
+      if (event is KeyDownEvent) paste();
+      return KeyEventResult.handled;
+    }
+    // When the desktop fallback maps the keyboard as a virtual gamepad, leave
+    // non-modifier keys to DesktopGizletInput so D-pad/A/B drive this keyboard
+    // without colliding with direct text entry.
+    if (DesktopGizletInput.isActive) return KeyEventResult.ignored;
     if ((key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter) &&
         !keyboard.isMetaPressed &&
@@ -247,12 +251,6 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard>
         !keyboard.isControlPressed &&
         !keyboard.isAltPressed) {
       press(const _Key('', action: _Action.backspace));
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.keyV &&
-        (keyboard.isMetaPressed || keyboard.isControlPressed) &&
-        !keyboard.isAltPressed) {
-      if (event is KeyDownEvent) paste();
       return KeyEventResult.handled;
     }
     final character = event.character;

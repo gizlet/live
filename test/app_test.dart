@@ -376,30 +376,37 @@ void main() {
       await pressKey(LogicalKeyboardKey.keyK);
       expect(find.byType(OnScreenKeyboard), findsOneWidget);
 
-      // In text mode, j/k/w/a/s/d/backspace type instead of firing Gizlet buttons.
-      await type(tester, 'https://');
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ, character: 'j');
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyK, character: 'k');
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyK);
-      await type(tester, '.example.com/live.m3u8x');
-      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
-      await tester.pump();
+      // On the desktop path without a gamepad, the keyboard stays a virtual
+      // gamepad even while OnScreenKeyboard is open (WASD/Arrows move, K/Space/
+      // Enter press the selected key, J/Backspace act as B to close).
+      await pressKey(LogicalKeyboardKey.arrowUp);
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyK); // "https://"
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyS);
+      await pressKey(LogicalKeyboardKey.keyA);
+      await pressKey(LogicalKeyboardKey.space); // "q"
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyW);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.keyD);
+      await pressKey(LogicalKeyboardKey.enter); // ".com"
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(find.byType(OnScreenKeyboard), findsOneWidget);
 
-      await pressKey(LogicalKeyboardKey.enter);
+      await pressKey(LogicalKeyboardKey.keyJ);
       expect(find.byType(OnScreenKeyboard), findsNothing);
-      expect(find.text('https://jk.example.com/live.m3u8'), findsOneWidget);
+      expect(find.text('https://q.com'), findsOneWidget);
 
       await pressKey(LogicalKeyboardKey.keyS);
       await pressKey(LogicalKeyboardKey.keyS);
       await pressKey(LogicalKeyboardKey.space);
 
-      expect(storage.values['library'], contains('jk.example.com/live.m3u8'));
-      expect(find.text('jk.example.com'), findsWidgets);
+      expect(storage.values['library'], contains('https://q.com'));
+      expect(find.text('q.com'), findsWidgets);
 
       // B via J and Backspace returns focus to the tabs.
       await pressKey(LogicalKeyboardKey.keyJ);

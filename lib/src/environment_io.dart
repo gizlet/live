@@ -10,5 +10,3 @@ bool isGizletDevice() =>
     (Platform.environment['GIZLET_APP_DIR']?.isNotEmpty ?? false);
 
 bool hasGizletInput() => isGizletDevice();
-
-void setGizletTextMode(bool on) {}
