@@ -11,6 +11,7 @@ icon = "store/icon.png"
 pattern = "store/pattern.png"
 cover = "store/cover.png"
 screenshots = ["store/tv.png"]
+background = ["audio"]
 
 [about]
 en = "store/about.md"

@@ -42,11 +42,22 @@ class _LiveShellState extends State<LiveShell> {
   @override
   void initState() {
     super.initState();
+    player.addListener(_onPlayerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => focusBody());
   }
 
   @override
+  void didUpdateWidget(LiveShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      oldWidget.player.removeListener(_onPlayerChanged);
+      widget.player.addListener(_onPlayerChanged);
+    }
+  }
+
+  @override
   void dispose() {
+    player.removeListener(_onPlayerChanged);
     toastTimer?.cancel();
     for (final node in tabNodes) {
       node.dispose();
@@ -101,6 +112,13 @@ class _LiveShellState extends State<LiveShell> {
   void exitFullscreen() {
     setState(() => fullscreen = false);
     WidgetsBinding.instance.addPostFrameCallback((_) => focusBody());
+  }
+
+  /// Fullscreen shows the channel that plays. When playback stops from
+  /// outside the fullscreen view (a pause from Gizlet OS, for example), go
+  /// back to the list instead of showing an empty screen.
+  void _onPlayerChanged() {
+    if (fullscreen && mounted && player.channel == null) exitFullscreen();
   }
 
   void onChannelAdded(Channel channel) {

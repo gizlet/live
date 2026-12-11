@@ -44,14 +44,14 @@ Run this on ARM64 Linux with `git`, `curl`, `unzip`, `xz` (`xz-utils`), and `str
 ```
 
 The package command bootstraps Flutter 3.47.0 unless `FLUTTER_SDK` is set, and
-packages the app with `flutter_gizlet` `v0.3.0` (`--logical-size=640x480` so
+packages the app with `flutter_gizlet` `v0.4.0` (`--logical-size=640x480` so
 the handheld display controller scales the 640×480 canvas to the panel in
 hardware).
 
 The runner (`gizlet/flutter-pi`) enables GStreamer audio/video playback with
 DMA-BUF zero-copy and fullscreen DRM video overlay, links against the
 GStreamer libraries in Gizlet OS Runtime 1, and links
-[`gizlet-device-input`](https://github.com/gizlet/device-input) `v1.4.2` to
+[`gizlet-device-input`](https://github.com/gizlet/device-input) `v2.0.0` to
 stream mapped controls over the `gizlet/input` event channel to
 `GizletInputScope`, respecting `GIZLET_INPUT_CONFIG` and `GIZLET_SWAP_AB`.
 Use Gizlet OS 0.4.12 or newer for handheld playback. Stream availability
@@ -68,6 +68,20 @@ Every push to `main` publishes a development release with version
 build and test the package. To publish a stable release, push `v<version>`
 on a commit in `main` whose `gizlet.toml` declares that version, then open
 a pull request that raises the plain version in `gizlet.toml`.
+
+## Background playback
+
+`gizlet.toml` declares `background = ["audio"]`, so on Gizlet OS the FN menu
+offers "Home, keep playing" while a channel plays, and Live keeps playing
+from the home screen. Live reports what plays through `GizletMediaSession`
+from `flutter_gizlet` (`lib/src/media_session.dart`): the channel name as the
+title, its tagline (group or genre) as the subtitle, its badge (rendered to a
+PNG in `$GIZLET_SAVE_DIR/cache/art`) as the cover, and the TV or radio
+channels as the list under 频道 / Channels. Previous, next and choosing a
+channel on the Now Playing page switch channels. Streams are live, so there
+is no progress bar. A pause from the system (headphones unplugged, another
+app starting to play) stops the stream but keeps the channel, and play tunes
+it in again at the live edge. Other platforms ignore all of this.
 
 ## Pull requests
 
@@ -119,6 +133,8 @@ Add tab. Entries in a group whose title contains "radio" become radio channels.
 - `lib/src/library.dart`, `lib/src/channel.dart`: channel model, storage and
   M3U parsing.
 - `lib/src/player.dart`: playback through the official `video_player` package.
+- `lib/src/media_session.dart`, `lib/src/art/`: the Gizlet media session and
+  its cover art.
 - `macos/Runner/*.entitlements`, `macos/Runner/Info.plist`: network access,
   including plain HTTP streams.
 
