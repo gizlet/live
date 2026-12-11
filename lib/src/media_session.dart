@@ -72,17 +72,23 @@ class LiveMediaSession {
     if (_state != null) await session.end();
   }
 
+  /// Whether a stream is connecting or playing (not idle, not failed).
+  bool get _streaming =>
+      player.status == PlaybackStatus.connecting ||
+      player.status == PlaybackStatus.playing;
+
   /// Carries out a command from the system.
   Future<void> handle(MediaCommand command) async {
     switch (command) {
       case MediaPlay():
-        final channel = player.isActive
+        // A failed stream is tried again.
+        final channel = _streaming
             ? null
             : _paused ?? player.channel ?? library.byId(library.lastPlayedId);
         if (channel != null) await _tune(channel);
       case MediaPause():
         final channel = player.channel;
-        if (channel == null || !player.isActive) return;
+        if (channel == null || !_streaming) return;
         _paused = channel;
         _pausing = true;
         try {
@@ -133,6 +139,9 @@ class LiveMediaSession {
     if (!_started) return;
     // The player notifying during a pause is not the user stopping.
     if (!_pausing && player.isActive) _paused = null;
+    // A paused channel the user deleted is gone from Now Playing too.
+    final paused = _paused;
+    if (paused != null && library.byId(paused.id) == null) _paused = null;
     _syncing = _syncing.then((_) => _sync()).catchError((Object _) {});
   }
 

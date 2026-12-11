@@ -66,6 +66,13 @@ class FakePlayer extends LivePlayer {
     status = PlaybackStatus.idle;
     notifyListeners();
   }
+
+  /// What LivePlayer does on a timeout or stream error: keeps the channel.
+  void fail() {
+    status = PlaybackStatus.error;
+    error = 'timeout';
+    notifyListeners();
+  }
 }
 
 class FakeArt implements ChannelArt {
@@ -218,6 +225,47 @@ void main() {
       expect(player.played.last, 'c');
     },
   );
+
+  test('play retries a stream that failed', () async {
+    await player.play(channels[1]);
+    await settle();
+    player.fail();
+    await settle();
+    expect(last('setState').arguments, {'state': 'stopped', 'position': null});
+
+    // Pause has nothing to pause.
+    await media.handle(const MediaPause());
+    expect(player.stops, 0);
+
+    await media.handle(const MediaPlay());
+    await settle();
+    expect(player.played, ['b', 'b']);
+    expect(last('setState').arguments, {'state': 'playing', 'position': null});
+  });
+
+  test('a paused channel deleted from the library is dropped', () async {
+    final custom = Channel.custom(
+      name: 'My radio',
+      url: 'https://example.com/mine.mp3',
+      kind: ChannelKind.radio,
+    );
+    await library.add(custom);
+    await player.play(custom);
+    await settle();
+    await media.handle(const MediaPause());
+    await settle();
+    expect(last('setState').arguments, {'state': 'paused', 'position': null});
+
+    await library.remove(custom);
+    await settle();
+    expect(last('setState').arguments, {'state': 'stopped', 'position': null});
+
+    // Play doesn't bring it back, and it isn't remembered as last played.
+    await media.handle(const MediaPlay());
+    await settle();
+    expect(player.played, [custom.id]);
+    expect(library.lastPlayedId, isNot(custom.id));
+  });
 
   test('ending the session on dispose', () async {
     await player.play(channels[0]);
