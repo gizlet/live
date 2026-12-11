@@ -212,6 +212,61 @@ void main() {
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab tv');
   });
 
+  testWidgets('leaves fullscreen when playback stops from outside', (
+    tester,
+  ) async {
+    final storage = MemoryStorage();
+    final library = ChannelLibrary(storage);
+    await library.load();
+    final player = _FakePlayer(presetChannels.first);
+    final states = StreamController<GizletInputState>();
+    addTearDown(() {
+      states.close();
+      player.dispose();
+      library.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: liveTheme(),
+        shortcuts: const <ShortcutActivator, Intent>{},
+        home: GizletInputScope(
+          input: GizletInput(states.stream),
+          child: Scaffold(
+            body: FittedBox(
+              child: SizedBox(
+                width: 720,
+                height: 480,
+                child: LiveShell(library: library, player: player),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tapButton(tester, states, GizletButton.a);
+    expect(find.byType(FullscreenView), findsOneWidget);
+
+    // A pause from Gizlet OS (LiveMediaSession) stops the player.
+    await player.stop();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(FullscreenView), findsNothing);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      presetChannels.first.id,
+    );
+
+    // The D-pad moves through the list again rather than tuning channel 0.
+    await tapButton(tester, states, GizletButton.down);
+    expect(player.channel, isNull);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      isNot(presetChannels.first.id),
+    );
+  });
+
   testWidgets('FullscreenView handles GizletButtonIntent and ignores Escape', (
     tester,
   ) async {
