@@ -51,7 +51,10 @@ jobs:
       !cancelled() && (
         needs.start.outputs.run == 'true'
         || (needs.start.result == 'skipped' && github.event_name != 'issue_comment'))
-    runs-on: ${{ fromJSON(vars.RUNNERS || '{}')['linux-arm64'] || 'ubuntu-24.04-arm' }}
+    # The organization's self-hosted runner group accepts this file only from
+    # main (comment runs use main too). Tag builds for stable releases and runs
+    # on other branches would wait forever for it, so they use GitHub's runner.
+    runs-on: ${{ github.ref == 'refs/heads/main' && fromJSON(vars.RUNNERS || '{}')['linux-arm64'] || 'ubuntu-24.04-arm' }}
     timeout-minutes: 45
     permissions:
       contents: read
