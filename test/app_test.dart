@@ -10,10 +10,12 @@ import 'package:gizlet_live/src/environment.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/presets.dart';
+import 'package:gizlet_live/src/ui/add_page.dart';
 import 'package:gizlet_live/src/ui/browser.dart';
 import 'package:gizlet_live/src/ui/fullscreen.dart';
 import 'package:gizlet_live/src/ui/keyboard.dart';
 import 'package:gizlet_live/src/ui/shell.dart';
+import 'package:gizlet_live/src/ui/strings.dart';
 import 'package:gizlet_live/src/ui/theme.dart';
 
 import 'memory_storage.dart';
@@ -526,4 +528,172 @@ void main() {
       expect(find.text('https://ok.com'), findsOneWidget);
     },
   );
+
+  testWidgets('imports M3U to radio with D-pad and moves existing TV entries', (
+    tester,
+  ) async {
+    final storage = MemoryStorage()
+      ..playlist =
+          '#EXTM3U\n'
+          '#EXTINF:-1 ,BCC中广流行\n'
+          'http://stream.rcs.revma.com/aw9uqyxy2tzuv\n'
+          '#EXTINF:-1 ,China Plus Radio\n'
+          'https://sk.cri.cn/am846.m3u8\n';
+    final states = StreamController<GizletInputState>();
+    addTearDown(states.close);
+
+    await tester.pumpWidget(
+      GizletLiveApp(storage: storage, input: GizletInput(states.stream)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Switch to the Add tab and move right to the import buttons.
+    await tapButton(tester, states, GizletButton.up);
+    await tapButton(tester, states, GizletButton.right);
+    await tapButton(tester, states, GizletButton.right);
+    await tapButton(tester, states, GizletButton.down);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'name');
+
+    await tapButton(tester, states, GizletButton.right);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
+
+    // First import to TV by mistake, then move down and import to Radio.
+    await tapButton(tester, states, GizletButton.a);
+    expect(storage.values['library'], contains('"kind":"tv"'));
+
+    await tapButton(tester, states, GizletButton.down);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'import radio');
+    await tapButton(tester, states, GizletButton.a);
+    expect(storage.values['library'], contains('"kind":"radio"'));
+    expect(storage.values['library'], isNot(contains('"kind":"tv"')));
+
+    // Up from import radio returns to import tv; up again reaches the form and
+    // then the tab bar, while left from import tv returns to the form.
+    await tapButton(tester, states, GizletButton.up);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
+    await tapButton(tester, states, GizletButton.left);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('import tv'));
+
+    // Pressing Up from import tv can still reach the top tabs without getting stuck.
+    await tapButton(tester, states, GizletButton.right);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
+    await tapButton(tester, states, GizletButton.up);
+    final afterFirstUp = FocusManager.instance.primaryFocus?.debugLabel;
+    expect(afterFirstUp, isNot('import tv'));
+    if (afterFirstUp != 'tab add') {
+      await tapButton(tester, states, GizletButton.up);
+      if (FocusManager.instance.primaryFocus?.debugLabel != 'tab add') {
+        await tapButton(tester, states, GizletButton.up);
+      }
+    }
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab add');
+
+    // Go to the Radio tab and verify both stations appear there.
+    await tapButton(tester, states, GizletButton.left);
+    expect(find.text('BCC中广流行'), findsWidgets);
+    expect(find.text('China Plus Radio'), findsWidgets);
+
+    // Switch to the TV tab and verify neither station remains there.
+    await tapButton(tester, states, GizletButton.left);
+    expect(find.text('BCC中广流行'), findsNothing);
+    expect(find.text('China Plus Radio'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('stopping playback when a playing channel is reclassified', (
+    tester,
+  ) async {
+    final storage = MemoryStorage()
+      ..playlist = '#EXTM3U\n#EXTINF:-1,CNR\nhttps://example.com/cnr.m3u8\n';
+    final library = ChannelLibrary(storage);
+    await library.importPlaylist(fallback: ChannelKind.tv);
+    final tvChannel = library.channels(ChannelKind.tv).first;
+    final player = _FakePlayer(tvChannel);
+    final states = StreamController<GizletInputState>();
+    addTearDown(() {
+      states.close();
+      player.dispose();
+      library.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: liveTheme(),
+        shortcuts: const <ShortcutActivator, Intent>{},
+        home: GizletInputScope(
+          input: GizletInput(states.stream),
+          child: Scaffold(
+            body: FittedBox(
+              child: SizedBox(
+                width: 720,
+                height: 480,
+                child: LiveShell(library: library, player: player),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(player.isActive, isTrue);
+    await library.importPlaylist(fallback: ChannelKind.radio);
+    await tester.pump();
+    expect(player.stopCalls, 1);
+    expect(player.isActive, isFalse);
+  });
+
+  test('ImportSummary localized messages cover added and moved outcomes', () {
+    const zh = Strings(true);
+    const en = Strings(false);
+
+    expect(zh.importResult(const ImportSummary()), zh.importNothing);
+    expect(
+      zh.importResult(const ImportSummary(addedRadio: 426)),
+      '已导入 426 个电台频道',
+    );
+    expect(
+      zh.importResult(const ImportSummary(movedToRadio: 12)),
+      '已将 12 个频道移至电台',
+    );
+    expect(
+      en.importResult(const ImportSummary(addedTv: 1)),
+      'Imported 1 TV channel',
+    );
+    expect(
+      en.importResult(const ImportSummary(addedTv: 2, addedRadio: 3)),
+      'Imported 2 TV, 3 radio',
+    );
+    expect(en.importResult(const ImportSummary(movedToTv: 4)), 'Moved 4 to TV');
+  });
+
+  testWidgets('AddPage fits 640x480 with a long import path', (tester) async {
+    final storage = _LongPathStorage();
+    final library = ChannelLibrary(storage);
+    addTearDown(library.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: liveTheme(),
+        home: Scaffold(
+          body: SizedBox(
+            width: screenSize.width,
+            height: screenSize.height - 48 - 28,
+            child: AddPage(library: library, onToast: (_) {}, onAdded: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(strings.importTvButton), findsOneWidget);
+    expect(find.text(strings.importRadioButton), findsOneWidget);
+  });
+}
+
+class _LongPathStorage extends MemoryStorage {
+  @override
+  String? get importPath =>
+      '/Users/administrator/Library/Application Support/io.gizlet.live/channels.m3u';
 }

@@ -32,11 +32,15 @@ class _AddPageState extends State<AddPage> {
   String? error;
   final nameNode = FocusNode(debugLabel: 'name');
   final urlNode = FocusNode(debugLabel: 'url');
+  final importTvNode = FocusNode(debugLabel: 'import tv');
+  final importRadioNode = FocusNode(debugLabel: 'import radio');
 
   @override
   void dispose() {
     nameNode.dispose();
     urlNode.dispose();
+    importTvNode.dispose();
+    importRadioNode.dispose();
     super.dispose();
   }
 
@@ -73,13 +77,12 @@ class _AddPageState extends State<AddPage> {
     widget.onAdded(channel);
   }
 
-  Future<void> importPlaylist() async {
-    final count = await widget.library.importPlaylist();
-    widget.onToast(switch (count) {
-      null => strings.importMissing,
-      0 => strings.importNothing,
-      _ => strings.imported(count),
-    });
+  Future<void> importPlaylist(ChannelKind fallback) async {
+    final summary = await widget.library.importPlaylist(fallback: fallback);
+    if (!mounted) return;
+    widget.onToast(
+      summary == null ? strings.importMissing : strings.importResult(summary),
+    );
   }
 
   @override
@@ -237,6 +240,8 @@ class _AddPageState extends State<AddPage> {
                             ),
                             child: Text(
                               importPath,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 10,
                                 color: Palette.text,
@@ -244,35 +249,19 @@ class _AddPageState extends State<AddPage> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          FocusCard(
-                            color: Palette.raised,
-                            focusColor: Palette.outline,
-                            radius: 10,
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            onActivate: importPlaylist,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.download_rounded,
-                                  size: 15,
-                                  color: Palette.text,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    strings.importButton,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          const SizedBox(height: 8),
+                          _ImportButton(
+                            focusNode: importTvNode,
+                            icon: Icons.live_tv_rounded,
+                            label: strings.importTvButton,
+                            onActivate: () => importPlaylist(ChannelKind.tv),
+                          ),
+                          const SizedBox(height: 6),
+                          _ImportButton(
+                            focusNode: importRadioNode,
+                            icon: Icons.radio_rounded,
+                            label: strings.importRadioButton,
+                            onActivate: () => importPlaylist(ChannelKind.radio),
                           ),
                         ],
                       ],
@@ -452,6 +441,47 @@ class _KindOption extends StatelessWidget {
               color: Colors.white,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ImportButton extends StatelessWidget {
+  const _ImportButton({
+    required this.focusNode,
+    required this.icon,
+    required this.label,
+    required this.onActivate,
+  });
+
+  final FocusNode focusNode;
+  final IconData icon;
+  final String label;
+  final VoidCallback onActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusCard(
+      focusNode: focusNode,
+      color: Palette.raised,
+      focusColor: Palette.outline,
+      radius: 10,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      onActivate: onActivate,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 15, color: Palette.text),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );
