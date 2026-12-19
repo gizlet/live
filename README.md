@@ -118,8 +118,11 @@ Channels a player adds are stored in `library.json` in the save directory:
 `$GIZLET_SAVE_DIR` on the handheld,
 `~/Library/Application Support/io.gizlet.live` on macOS and
 `$XDG_DATA_HOME/io.gizlet.live` on Linux. To import a playlist, save it as
-`channels.m3u` in the same directory and choose **Import channels.m3u** on the
-Add tab. Entries in a group whose title contains "radio" become radio channels.
+`channels.m3u` in the same directory and choose **Import to TV** or **Import to
+Radio** on the Add tab. Entries marked with `radio="true"`, a radio group title
+(such as “radio”, “电台”, or “广播”), or an audio-only stream URL (such as `.mp3`
+or `.aac`) are automatically classified as radio; re-importing into the other
+section moves existing custom channels there.
 
 ## Key files
 

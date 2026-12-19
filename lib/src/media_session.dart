@@ -139,9 +139,11 @@ class LiveMediaSession {
     if (!_started) return;
     // The player notifying during a pause is not the user stopping.
     if (!_pausing && player.isActive) _paused = null;
-    // A paused channel the user deleted is gone from Now Playing too.
+    // Keep a paused channel aligned with deletions and reclassifications.
     final paused = _paused;
-    if (paused != null && library.byId(paused.id) == null) _paused = null;
+    if (paused != null) {
+      _paused = library.byId(paused.id);
+    }
     _syncing = _syncing.then((_) => _sync()).catchError((Object _) {});
   }
 

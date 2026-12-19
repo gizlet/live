@@ -43,6 +43,7 @@ class _LiveShellState extends State<LiveShell> {
   void initState() {
     super.initState();
     player.addListener(_onPlayerChanged);
+    library.addListener(_onLibraryChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => focusBody());
   }
 
@@ -53,11 +54,16 @@ class _LiveShellState extends State<LiveShell> {
       oldWidget.player.removeListener(_onPlayerChanged);
       widget.player.addListener(_onPlayerChanged);
     }
+    if (oldWidget.library != widget.library) {
+      oldWidget.library.removeListener(_onLibraryChanged);
+      widget.library.addListener(_onLibraryChanged);
+    }
   }
 
   @override
   void dispose() {
     player.removeListener(_onPlayerChanged);
+    library.removeListener(_onLibraryChanged);
     toastTimer?.cancel();
     for (final node in tabNodes) {
       node.dispose();
@@ -119,6 +125,15 @@ class _LiveShellState extends State<LiveShell> {
   /// back to the list instead of showing an empty screen.
   void _onPlayerChanged() {
     if (fullscreen && mounted && player.channel == null) exitFullscreen();
+  }
+
+  void _onLibraryChanged() {
+    final playing = player.channel;
+    if (playing == null) return;
+    final updated = library.byId(playing.id);
+    if (updated == null || updated.kind != playing.kind) {
+      unawaited(player.stop());
+    }
   }
 
   void onChannelAdded(Channel channel) {

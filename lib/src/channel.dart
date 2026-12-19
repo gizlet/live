@@ -29,6 +29,17 @@ class Channel {
   final int color;
   final bool custom;
 
+  Channel withKind(ChannelKind kind) => Channel(
+    id: id,
+    name: name,
+    url: url,
+    kind: kind,
+    tagline: tagline,
+    badge: badge,
+    color: color,
+    custom: custom,
+  );
+
   String get subtitle {
     if (tagline.isNotEmpty) return tagline;
     final host = Uri.tryParse(url)?.host;
@@ -121,6 +132,83 @@ bool isStreamUrl(String value) {
   return uri.scheme == 'http' || uri.scheme == 'https';
 }
 
+const _audioExtensions = [
+  '.mp3',
+  '.aac',
+  '.oga',
+  '.opus',
+  '.flac',
+  '.m4a',
+  '.wav',
+];
+
+bool isAudioStreamUrl(String value) {
+  final path = Uri.tryParse(value.trim())?.path.toLowerCase();
+  if (path == null || path.isEmpty) return false;
+  return _audioExtensions.any(path.endsWith);
+}
+
+final _radioTruePattern = RegExp(
+  r'''(?:^|[\s,])radio\s*=\s*(?:"(?:true|1|yes)"|'(?:true|1|yes)'|(?:true|1|yes)(?=$|[\s,]))''',
+  caseSensitive: false,
+);
+final _radioFalsePattern = RegExp(
+  r'''(?:^|[\s,])radio\s*=\s*(?:"(?:false|0|no)"|'(?:false|0|no)'|(?:false|0|no)(?=$|[\s,]))''',
+  caseSensitive: false,
+);
+final _groupTitlePattern = RegExp(
+  r'''group-title\s*=\s*(?:"([^"]*)"|'([^']*)')''',
+  caseSensitive: false,
+);
+final _tvWordPattern = RegExp(r'\btv\b', caseSensitive: false);
+final _radioWordPattern = RegExp(r'radio', caseSensitive: false);
+
+int _extinfSeparator(String line) {
+  int? quote;
+  for (var i = 0; i < line.length; i++) {
+    final code = line.codeUnitAt(i);
+    if (quote != null) {
+      if (code == quote) quote = null;
+    } else if (code == 0x22) {
+      quote = code;
+    } else if (code == 0x27 &&
+        (i == 0 ||
+            line.codeUnitAt(i - 1) == 0x3D ||
+            line.codeUnitAt(i - 1) <= 0x20)) {
+      quote = code;
+    } else if (code == 0x2C) {
+      return i;
+    }
+  }
+  return line.lastIndexOf(',');
+}
+
+bool _isRadioGroup(String group) {
+  if (group.isEmpty) return false;
+  if (group.contains('电台') ||
+      group.contains('電台') ||
+      group.contains('收音机') ||
+      group.contains('收音機')) {
+    return true;
+  }
+  if (group.contains('电视') ||
+      group.contains('電視') ||
+      _tvWordPattern.hasMatch(group)) {
+    return false;
+  }
+  return _radioWordPattern.hasMatch(group) ||
+      group.contains('广播') ||
+      group.contains('廣播');
+}
+
+ChannelKind? _kindFromHeader(String header) {
+  if (_radioTruePattern.hasMatch(header)) return ChannelKind.radio;
+  if (_radioFalsePattern.hasMatch(header)) return ChannelKind.tv;
+  final match = _groupTitlePattern.firstMatch(header);
+  final group = match?.group(1) ?? match?.group(2) ?? '';
+  return _isRadioGroup(group) ? ChannelKind.radio : null;
+}
+
 List<Channel> parseM3u(String source, {ChannelKind fallback = ChannelKind.tv}) {
   final channels = <Channel>[];
   String? pendingName;
@@ -130,16 +218,16 @@ List<Channel> parseM3u(String source, {ChannelKind fallback = ChannelKind.tv}) {
     final line = raw.trim();
     if (line.isEmpty) continue;
     if (line.startsWith('#EXTINF')) {
-      final comma = line.lastIndexOf(',');
+      final comma = _extinfSeparator(line);
       pendingName = comma >= 0 ? line.substring(comma + 1).trim() : null;
       final header = comma >= 0 ? line.substring(0, comma) : line;
-      final radio =
-          RegExp(r'radio="?true"?', caseSensitive: false).hasMatch(header) ||
-          RegExp(
-            r'group-title="[^"]*radio',
-            caseSensitive: false,
-          ).hasMatch(header);
-      pendingKind = radio ? ChannelKind.radio : null;
+      pendingKind = _kindFromHeader(header);
+      continue;
+    }
+    if (line.length >= 8 && line.substring(0, 8).toUpperCase() == '#EXTGRP:') {
+      if (pendingKind == null && _isRadioGroup(line.substring(8).trim())) {
+        pendingKind = ChannelKind.radio;
+      }
       continue;
     }
     if (line.startsWith('#')) continue;
@@ -151,11 +239,9 @@ List<Channel> parseM3u(String source, {ChannelKind fallback = ChannelKind.tv}) {
     final name = (pendingName == null || pendingName.isEmpty)
         ? Uri.parse(line).host
         : pendingName;
-    final channel = Channel.custom(
-      name: name,
-      url: line,
-      kind: pendingKind ?? fallback,
-    );
+    final kind =
+        pendingKind ?? (isAudioStreamUrl(line) ? ChannelKind.radio : fallback);
+    final channel = Channel.custom(name: name, url: line, kind: kind);
     channels.add(
       Channel(
         id: '${channel.id}-${index++}',

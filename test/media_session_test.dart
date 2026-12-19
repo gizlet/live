@@ -267,6 +267,45 @@ void main() {
     expect(library.lastPlayedId, isNot(custom.id));
   });
 
+  test(
+    'a paused channel reclassified to radio updates its list and kind',
+    () async {
+      final storage = MemoryStorage()
+        ..playlist = '#EXTM3U\n#EXTINF:-1,CNR\nhttps://example.com/cnr.m3u8\n';
+      final localLibrary = ChannelLibrary(storage, presets: channels);
+      final localPlayer = FakePlayer();
+      final localMedia = LiveMediaSession(
+        library: localLibrary,
+        player: localPlayer,
+        art: FakeArt(),
+      )..start();
+      addTearDown(localMedia.dispose);
+      await settle();
+
+      await localLibrary.importPlaylist(fallback: ChannelKind.tv);
+      final imported = localLibrary.channels(ChannelKind.tv).first;
+      expect(imported.kind, ChannelKind.tv);
+      await localPlayer.play(imported);
+      await settle();
+      await localMedia.handle(const MediaPause());
+      await settle();
+
+      await localLibrary.importPlaylist(fallback: ChannelKind.radio);
+      await settle();
+
+      final list = last('setList').arguments as Map;
+      expect((list['items'] as List).first, {
+        'title': 'CNR',
+        'subtitle': 'example.com',
+      });
+      expect(last('setCurrent').arguments, {'index': 0});
+
+      await localMedia.handle(const MediaPlay());
+      await settle();
+      expect(localPlayer.channel?.kind, ChannelKind.radio);
+    },
+  );
+
   test('ending the session on dispose', () async {
     await player.play(channels[0]);
     await settle();

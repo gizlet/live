@@ -21,13 +21,26 @@ void main() {
     );
   });
 
-  test('parses M3U playlists', () {
+  test('parses M3U playlists with radio hints, audio URLs, and fallback', () {
     final channels = parseM3u('''
 #EXTM3U
 #EXTINF:-1 tvg-id="a" group-title="News",Channel A
 https://example.com/a.m3u8
 #EXTINF:-1 group-title="Radio",Station B
 http://example.com/b.mp3
+#EXTINF:-1 group-title="音乐广播",CNR Music
+https://example.com/cnr.m3u8
+#EXTINF:-1 group-title="中央广播电视总台",CCTV-1
+https://example.com/cctv.m3u8
+#EXTINF:-1 group-title="News, Radio",Talk, FM
+https://example.com/talk.m3u8
+#EXTINF:-1 group-title='News, Radio',Single Quote FM
+https://example.com/single-quote.m3u8
+#EXTINF:-1,Bare AAC
+http://example.com/live.aac?token=1
+#EXTINF:-1,EXTGRP Radio
+#EXTGRP:央广电台
+https://example.com/extgrp.m3u8
 #EXTINF:-1,Broken
 not a url
 https://example.com/c.m3u8
@@ -35,14 +48,41 @@ https://example.com/c.m3u8
     expect(channels.map((c) => c.name), [
       'Channel A',
       'Station B',
+      'CNR Music',
+      'CCTV-1',
+      'Talk, FM',
+      'Single Quote FM',
+      'Bare AAC',
+      'EXTGRP Radio',
       'example.com',
     ]);
     expect(channels.map((c) => c.kind), [
       ChannelKind.tv,
       ChannelKind.radio,
+      ChannelKind.radio,
+      ChannelKind.tv,
+      ChannelKind.radio,
+      ChannelKind.radio,
+      ChannelKind.radio,
+      ChannelKind.radio,
       ChannelKind.tv,
     ]);
-    expect(channels.map((c) => c.id).toSet(), hasLength(3));
+    expect(channels.map((c) => c.id).toSet(), hasLength(9));
+
+    final radioFallback = parseM3u('''
+#EXTM3U
+#EXTINF:-1 ,BCC中广流行
+http://stream.rcs.revma.com/aw9uqyxy2tzuv
+#EXTINF:-1 ,China Plus Radio
+https://sk.cri.cn/am846.m3u8
+#EXTINF:-1 radio="false",Explicit TV
+https://example.com/explicit-tv.m3u8
+''', fallback: ChannelKind.radio);
+    expect(radioFallback.map((c) => c.kind), [
+      ChannelKind.radio,
+      ChannelKind.radio,
+      ChannelKind.tv,
+    ]);
   });
 
   test('stores custom channels and the last played channel', () async {
@@ -69,16 +109,49 @@ https://example.com/c.m3u8
     expect(empty.lastPlayedId, isNull);
   });
 
-  test('imports only new playlist entries', () async {
-    final storage = MemoryStorage()
-      ..playlist =
-          '#EXTM3U\n#EXTINF:-1,New\nhttps://example.com/new.m3u8\n'
-          '#EXTINF:-1,Dup\n${presetChannels.first.url}\n';
-    final library = ChannelLibrary(storage);
-    expect(await library.importPlaylist(), 1);
-    expect(await library.importPlaylist(), 0);
-    expect(await ChannelLibrary(MemoryStorage()).importPlaylist(), isNull);
-  });
+  test(
+    'imports new playlist entries and reclassifies existing custom ones',
+    () async {
+      final storage = MemoryStorage()
+        ..playlist =
+            '#EXTM3U\n#EXTINF:-1,New\nhttps://example.com/new.m3u8\n'
+            '#EXTINF:-1,Dup\n${presetChannels.first.url}\n';
+      final library = ChannelLibrary(storage);
+
+      final first = await library.importPlaylist();
+      expect(first, isNotNull);
+      expect(first!.addedTv, 1);
+      expect(first.addedRadio, 0);
+      expect(first.moved, 0);
+      final originalId = library.channels(ChannelKind.tv).first.id;
+
+      final repeat = await library.importPlaylist();
+      expect(repeat!.isEmpty, isTrue);
+
+      // Re-importing the same playlist as radio moves custom channels to radio.
+      final moved = await library.importPlaylist(fallback: ChannelKind.radio);
+      expect(moved!.added, 0);
+      expect(moved.movedToRadio, 1);
+      expect(
+        library
+            .channels(ChannelKind.tv)
+            .where((c) => c.url == 'https://example.com/new.m3u8'),
+        isEmpty,
+      );
+      final movedChannel = library.channels(ChannelKind.radio).first;
+      expect(movedChannel.url, 'https://example.com/new.m3u8');
+      expect(movedChannel.id, originalId);
+
+      // Presets are untouched and missing playlists return null.
+      expect(
+        library
+            .channels(ChannelKind.tv)
+            .any((c) => c.url == presetChannels.first.url),
+        isTrue,
+      );
+      expect(await ChannelLibrary(MemoryStorage()).importPlaylist(), isNull);
+    },
+  );
 
   test('ignores corrupt saves', () async {
     final storage = MemoryStorage()..values['library'] = '{not json';

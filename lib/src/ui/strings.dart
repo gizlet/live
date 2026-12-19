@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import '../environment.dart';
+import '../library.dart';
 
 /// Follows the Gizlet profile's language on the device and the system locale
 /// elsewhere.
@@ -66,11 +67,56 @@ class Strings {
     '网页预览不能读取本地文件，请在设备或桌面版导入。',
     'Import works on the device and desktop builds.',
   );
-  String get importButton => _('导入 channels.m3u', 'Import channels.m3u');
+  String get importTvButton => _('导入到电视', 'Import to TV');
+  String get importRadioButton => _('导入到电台', 'Import to Radio');
   String get importMissing => _('没有找到 channels.m3u', 'channels.m3u not found');
   String get importNothing => _('没有发现新频道', 'No new channels found');
-  String imported(int count) =>
-      _('导入了 $count 个新频道', 'Imported $count new channels');
+  String importResult(ImportSummary summary) {
+    if (summary.isEmpty) return importNothing;
+    if (summary.moved == 0) {
+      if (summary.addedRadio == 0) {
+        final n = summary.addedTv;
+        return _(
+          '已导入 $n 个电视频道',
+          'Imported $n TV ${n == 1 ? 'channel' : 'channels'}',
+        );
+      }
+      if (summary.addedTv == 0) {
+        final n = summary.addedRadio;
+        return _(
+          '已导入 $n 个电台频道',
+          'Imported $n radio ${n == 1 ? 'channel' : 'channels'}',
+        );
+      }
+      return _(
+        '已导入 ${summary.addedTv} 个电视、${summary.addedRadio} 个电台频道',
+        'Imported ${summary.addedTv} TV, ${summary.addedRadio} radio',
+      );
+    }
+    if (summary.added == 0) {
+      if (summary.movedToTv == 0) {
+        return _(
+          '已将 ${summary.movedToRadio} 个频道移至电台',
+          'Moved ${summary.movedToRadio} to Radio',
+        );
+      }
+      if (summary.movedToRadio == 0) {
+        return _(
+          '已将 ${summary.movedToTv} 个频道移至电视',
+          'Moved ${summary.movedToTv} to TV',
+        );
+      }
+      return _(
+        '已更新 ${summary.moved} 个频道分类',
+        'Updated ${summary.moved} channels',
+      );
+    }
+    return _(
+      '已导入 ${summary.added} 个，移动 ${summary.moved} 个频道',
+      'Imported ${summary.added}, moved ${summary.moved}',
+    );
+  }
+
   String get aboutTitle => _('关于预设频道', 'About the presets');
   String get aboutBody => _(
     '预设频道来自广播机构官方公开的直播流。你添加的频道只保存在本机。',
