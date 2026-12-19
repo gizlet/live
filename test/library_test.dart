@@ -34,6 +34,8 @@ https://example.com/cnr.m3u8
 https://example.com/cctv.m3u8
 #EXTINF:-1 group-title="News, Radio",Talk, FM
 https://example.com/talk.m3u8
+#EXTINF:-1 group-title='News, Radio',Single Quote FM
+https://example.com/single-quote.m3u8
 #EXTINF:-1,Bare AAC
 http://example.com/live.aac?token=1
 #EXTINF:-1,EXTGRP Radio
@@ -49,6 +51,7 @@ https://example.com/c.m3u8
       'CNR Music',
       'CCTV-1',
       'Talk, FM',
+      'Single Quote FM',
       'Bare AAC',
       'EXTGRP Radio',
       'example.com',
@@ -61,9 +64,10 @@ https://example.com/c.m3u8
       ChannelKind.radio,
       ChannelKind.radio,
       ChannelKind.radio,
+      ChannelKind.radio,
       ChannelKind.tv,
     ]);
-    expect(channels.map((c) => c.id).toSet(), hasLength(8));
+    expect(channels.map((c) => c.id).toSet(), hasLength(9));
 
     final radioFallback = parseM3u('''
 #EXTM3U

@@ -164,12 +164,19 @@ final _tvWordPattern = RegExp(r'\btv\b', caseSensitive: false);
 final _radioWordPattern = RegExp(r'radio', caseSensitive: false);
 
 int _extinfSeparator(String line) {
-  var inQuotes = false;
+  int? quote;
   for (var i = 0; i < line.length; i++) {
     final code = line.codeUnitAt(i);
-    if (code == 0x22) {
-      inQuotes = !inQuotes;
-    } else if (code == 0x2C && !inQuotes) {
+    if (quote != null) {
+      if (code == quote) quote = null;
+    } else if (code == 0x22) {
+      quote = code;
+    } else if (code == 0x27 &&
+        (i == 0 ||
+            line.codeUnitAt(i - 1) == 0x3D ||
+            line.codeUnitAt(i - 1) <= 0x20)) {
+      quote = code;
+    } else if (code == 0x2C) {
       return i;
     }
   }
