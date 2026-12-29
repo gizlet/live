@@ -44,14 +44,14 @@ Run this on ARM64 Linux with `git`, `curl`, `unzip`, `xz` (`xz-utils`), and `str
 ```
 
 The package command bootstraps Flutter 3.47.0 unless `FLUTTER_SDK` is set, and
-packages the app with `flutter_gizlet` `v0.4.0` (`--logical-size=640x480` so
+packages the app with `flutter_gizlet` `v0.4.2` (`--logical-size=640x480` so
 the handheld display controller scales the 640×480 canvas to the panel in
 hardware).
 
 The runner (`gizlet/flutter-pi`) enables GStreamer audio/video playback with
 DMA-BUF zero-copy and fullscreen DRM video overlay, links against the
 GStreamer libraries in Gizlet OS Runtime 1, and links
-[`gizlet-device-input`](https://github.com/gizlet/device-input) `v2.0.0` to
+[`gizlet-device-input`](https://github.com/gizlet/device-input) `v2.3.0` to
 stream mapped controls over the `gizlet/input` event channel to
 `GizletInputScope`, respecting `GIZLET_INPUT_CONFIG` and `GIZLET_SWAP_AB`.
 Use Gizlet OS 0.4.12 or newer for handheld playback. Stream availability

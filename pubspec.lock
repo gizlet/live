@@ -106,10 +106,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_gizlet
-      sha256: "6d7a85a5c897d6cd0dfc69a8f219633ae8f6c464a16fc2bc9d8eb31bec1d211f"
+      sha256: "1037ef3a57f3d91a152863eb9b3cf9c7c0d71c41401fc164ccb3b2c577a6a0a0"
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "0.4.0"
+    version: "0.4.2"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -132,11 +132,11 @@ packages:
     dependency: "direct main"
     description:
       path: dart
-      ref: "v2.0.0"
-      resolved-ref: "3064680d63a1ab5577cecf3349faa5725e37b79e"
+      ref: "v2.3.0"
+      resolved-ref: "21745f43194d21d177cdaecaaefb7c94a329bd6a"
       url: "https://github.com/gizlet/device-input"
     source: git
-    version: "2.0.0"
+    version: "2.3.0"
   html:
     dependency: transitive
     description:
