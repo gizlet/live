@@ -34,11 +34,11 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_gizlet: ^0.4.0
+  flutter_gizlet: ^0.4.2
   gizlet_device_input:
     git:
       url: https://github.com/gizlet/device-input
-      ref: v2.0.0
+      ref: v2.3.0
       path: dart
   video_player: ^2.14.1
   web: ^1.1.2
