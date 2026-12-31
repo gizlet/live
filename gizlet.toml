@@ -1,6 +1,6 @@
 id = "io.gizlet.live"
 name = "Gizlet Live"
-version = "0.1.7"
+version = "0.1.8"
 kind = "app"
 runtime = 1
 category = "app"

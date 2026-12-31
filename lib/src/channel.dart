@@ -67,13 +67,18 @@ class Channel {
     return String.fromCharCodes(first.runes.take(2));
   }
 
+  static int _lastIdMicros = 0;
+
   factory Channel.custom({
     required String name,
     required String url,
     required ChannelKind kind,
     String tagline = '',
   }) {
-    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final micros = now > _lastIdMicros ? now : _lastIdMicros + 1;
+    _lastIdMicros = micros;
+    final stamp = micros.toRadixString(36);
     return Channel(
       id: 'user-$stamp',
       name: name,
@@ -210,11 +215,12 @@ ChannelKind? _kindFromHeader(String header) {
 }
 
 List<Channel> parseM3u(String source, {ChannelKind fallback = ChannelKind.tv}) {
+  final clean = source.startsWith('\uFEFF') ? source.substring(1) : source;
   final channels = <Channel>[];
   String? pendingName;
   ChannelKind? pendingKind;
   var index = 0;
-  for (final raw in const LineSplitter().convert(source)) {
+  for (final raw in const LineSplitter().convert(clean)) {
     final line = raw.trim();
     if (line.isEmpty) continue;
     if (line.startsWith('#EXTINF')) {

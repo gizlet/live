@@ -117,12 +117,16 @@ The preset uses the official Kurmanji livestream.
 Channels a player adds are stored in `library.json` in the save directory:
 `$GIZLET_SAVE_DIR` on the handheld,
 `~/Library/Application Support/io.gizlet.live` on macOS and
-`$XDG_DATA_HOME/io.gizlet.live` on Linux. To import a playlist, save it as
-`channels.m3u` in the same directory and choose **Import to TV** or **Import to
-Radio** on the Add tab. Entries marked with `radio="true"`, a radio group title
-(such as “radio”, “电台”, or “广播”), or an audio-only stream URL (such as `.mp3`
-or `.aac`) are automatically classified as radio; re-importing into the other
-section moves existing custom channels there.
+`$XDG_DATA_HOME/io.gizlet.live` on Linux. On the Add tab, players can also open
+**Add from phone** to display a local QR code and LAN URL (running a temporary
+`dart:io` HTTP server only while the overlay is open) and paste single stream
+URLs or upload/paste an M3U playlist from a phone browser on the same Wi-Fi.
+To import a playlist from disk, save it as `channels.m3u` in the same directory
+and choose **Import to TV** or **Import to Radio** on the Add tab. Entries
+marked with `radio="true"`, a radio group title (such as “radio”, “电台”, or
+“广播”), or an audio-only stream URL (such as `.mp3` or `.aac`) are
+automatically classified as radio; re-importing into the other section moves
+existing custom channels there.
 
 ## Key files
 
@@ -131,8 +135,11 @@ section moves existing custom channels there.
 - `store/`: the full-bleed icon, repeating card shell pattern, and Store screenshot.
 - `lib/src/ui/shell.dart`: tabs, focus hand-off, hints and fullscreen.
 - `lib/src/ui/browser.dart`: channel lists and the TV and radio panels.
-- `lib/src/ui/add_page.dart` and `lib/src/ui/keyboard.dart`: add form and
-  on-screen keyboard.
+- `lib/src/ui/add_page.dart`, `lib/src/ui/keyboard.dart`, and
+  `lib/src/ui/qr_import_overlay.dart`: add form, on-screen keyboard, and phone
+  QR import overlay.
+- `lib/src/lan_import/`: temporary LAN HTTP server (`dart:io` with web stub)
+  and offline mobile web page for phone QR import.
 - `lib/src/library.dart`, `lib/src/channel.dart`: channel model, storage and
   M3U parsing.
 - `lib/src/player.dart`: playback through the official `video_player` package.

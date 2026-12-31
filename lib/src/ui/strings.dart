@@ -117,6 +117,39 @@ class Strings {
     );
   }
 
+  String get qrTitle => _('手机扫码添加', 'Add from phone');
+  String get qrHint => _(
+    '手机连同一 Wi-Fi 扫码，粘贴流地址或导入 M3U 列表。',
+    'Scan on the same Wi-Fi to paste URLs or import M3U.',
+  );
+  String get qrWebHint => _(
+    '网页预览不支持局域网扫码导入，请在设备或桌面版使用。',
+    'QR import works on the device and desktop builds.',
+  );
+  String get qrOpenButton => _('显示二维码', 'Show QR code');
+  String get qrStarting => _('正在启动局域网服务…', 'Starting local server…');
+  String get qrListening => _('服务运行中', 'Listening');
+  String get qrInstruction => _(
+    '手机与掌机连同一 Wi-Fi，扫码或在浏览器打开下方地址：',
+    'Connect your phone to the same Wi-Fi and scan or open:',
+  );
+  String get qrWaiting => _(
+    '等待手机提交… 提交后会自动保存并刷新频道列表',
+    'Waiting for submissions… Channels appear immediately.',
+  );
+  String qrSyncedCount(int count) => _(
+    '本次已同步 $count 个频道',
+    'Synced $count ${count == 1 ? 'channel' : 'channels'}',
+  );
+  String get qrRefresh => _('刷新链接', 'Refresh');
+  String get qrRetry => _('重试', 'Retry');
+  String get qrNoNetworkTitle => _('未检测到局域网连接', 'No Wi-Fi or LAN network');
+  String get qrNoNetworkBody => _(
+    '请先在系统设置中连接 Wi-Fi，再按 A 重试。',
+    'Connect the handheld to Wi-Fi in Settings, then press A to retry.',
+  );
+  String get qrErrorTitle => _('无法启动局域网服务', 'Could not start local server');
+
   String get aboutTitle => _('关于预设频道', 'About the presets');
   String get aboutBody => _(
     '预设频道来自广播机构官方公开的直播流。你添加的频道只保存在本机。',

@@ -7,6 +7,7 @@ import 'package:gizlet_device_input/gizlet_device_input.dart';
 import 'package:gizlet_live/src/app.dart';
 import 'package:gizlet_live/src/channel.dart';
 import 'package:gizlet_live/src/environment.dart';
+import 'package:gizlet_live/src/lan_import/lan_import.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/presets.dart';
@@ -14,6 +15,7 @@ import 'package:gizlet_live/src/ui/add_page.dart';
 import 'package:gizlet_live/src/ui/browser.dart';
 import 'package:gizlet_live/src/ui/fullscreen.dart';
 import 'package:gizlet_live/src/ui/keyboard.dart';
+import 'package:gizlet_live/src/ui/qr_import_overlay.dart';
 import 'package:gizlet_live/src/ui/shell.dart';
 import 'package:gizlet_live/src/ui/strings.dart';
 import 'package:gizlet_live/src/ui/theme.dart';
@@ -555,6 +557,8 @@ void main() {
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'name');
 
     await tapButton(tester, states, GizletButton.right);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'scan qr');
+    await tapButton(tester, states, GizletButton.down);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
 
     // First import to TV by mistake, then move down and import to Radio.
@@ -567,24 +571,18 @@ void main() {
     expect(storage.values['library'], contains('"kind":"radio"'));
     expect(storage.values['library'], isNot(contains('"kind":"tv"')));
 
-    // Up from import radio returns to import tv; up again reaches the form and
-    // then the tab bar, while left from import tv returns to the form.
+    // Up from import radio returns to import tv, then scan qr; left returns to
+    // the form, and pressing Up reaches the top tabs without getting stuck.
     await tapButton(tester, states, GizletButton.up);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
     await tapButton(tester, states, GizletButton.left);
     expect(FocusManager.instance.primaryFocus?.debugLabel, isNot('import tv'));
 
-    // Pressing Up from import tv can still reach the top tabs without getting stuck.
+    // Pressing Up from scan qr reaches the top tabs without getting stuck.
     await tapButton(tester, states, GizletButton.right);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'import tv');
-    await tapButton(tester, states, GizletButton.up);
-    final afterFirstUp = FocusManager.instance.primaryFocus?.debugLabel;
-    expect(afterFirstUp, isNot('import tv'));
-    if (afterFirstUp != 'tab add') {
+    for (var i = 0; i < 4; i++) {
+      if (FocusManager.instance.primaryFocus?.debugLabel == 'tab add') break;
       await tapButton(tester, states, GizletButton.up);
-      if (FocusManager.instance.primaryFocus?.debugLabel != 'tab add') {
-        await tapButton(tester, states, GizletButton.up);
-      }
     }
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'tab add');
 
@@ -687,8 +685,152 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text(strings.qrOpenButton), findsOneWidget);
     expect(find.text(strings.importTvButton), findsOneWidget);
     expect(find.text(strings.importRadioButton), findsOneWidget);
+  });
+
+  testWidgets(
+    'QrImportOverlay displays QR, switches NIC, receives events, and closes on B',
+    (tester) async {
+      final storage = MemoryStorage();
+      final library = ChannelLibrary(storage);
+      final states = StreamController<GizletInputState>();
+      final toasts = <String>[];
+      final fakeSession = _FakeLanSession(
+        addresses: const [
+          LanAddress(interfaceName: 'wlan0', address: '192.168.1.42'),
+          LanAddress(interfaceName: 'eth0', address: '192.168.50.18'),
+        ],
+      );
+      addTearDown(() async {
+        await states.close();
+        await fakeSession.close();
+        library.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: liveTheme(),
+          shortcuts: const <ShortcutActivator, Intent>{},
+          home: GizletInputScope(
+            input: GizletInput(states.stream),
+            child: Scaffold(
+              body: SizedBox(
+                width: screenSize.width,
+                height: screenSize.height - 48 - 28,
+                child: AddPage(
+                  library: library,
+                  onToast: toasts.add,
+                  onAdded: (_) {},
+                  lanImportStarter: (lib, {bool zh = false}) async =>
+                      fakeSession,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Open QR overlay by tapping the QR button.
+      await tester.tap(find.text(strings.qrOpenButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QrImportOverlay), findsOneWidget);
+      expect(find.byType(QrCodeView), findsOneWidget);
+      expect(find.text('http://192.168.1.42:54321/s/testtok1'), findsOneWidget);
+
+      // Default focus is on Done; Left twice moves to Switch IP and A cycles NIC.
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'qr done');
+      await tapButton(tester, states, GizletButton.left);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'qr refresh');
+      await tapButton(tester, states, GizletButton.left);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'qr switch ip');
+      await tapButton(tester, states, GizletButton.a);
+      expect(
+        find.text('http://192.168.50.18:54321/s/testtok1'),
+        findsOneWidget,
+      );
+
+      // Up/Down stay trapped inside the overlay.
+      await tapButton(tester, states, GizletButton.up);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'qr switch ip');
+
+      // Incoming phone import event updates live log and emits toast.
+      final added = Channel.custom(
+        name: 'Phone TV',
+        url: 'https://example.com/phone.m3u8',
+        kind: ChannelKind.tv,
+      );
+      fakeSession.controller.add(LanChannelAdded(added));
+      await tester.pump();
+      await tester.pump();
+      expect(toasts.last, strings.added('Phone TV'));
+      expect(find.text(strings.added('Phone TV')), findsOneWidget);
+
+      // B closes the overlay, closes the server, and restores focus to scan qr.
+      await tapButton(tester, states, GizletButton.b);
+      expect(find.byType(QrImportOverlay), findsNothing);
+      expect(fakeSession.closed, isTrue);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'scan qr');
+    },
+  );
+
+  testWidgets('QrImportOverlay shows offline notice and retries cleanly', (
+    tester,
+  ) async {
+    final library = ChannelLibrary(MemoryStorage());
+    final states = StreamController<GizletInputState>();
+    var attempts = 0;
+    final offline = _FakeLanSession(addresses: const []);
+    final online = _FakeLanSession(
+      addresses: const [
+        LanAddress(interfaceName: 'wlan0', address: '192.168.1.55'),
+      ],
+    );
+    addTearDown(() async {
+      await states.close();
+      await offline.close();
+      await online.close();
+      library.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: liveTheme(),
+        shortcuts: const <ShortcutActivator, Intent>{},
+        home: GizletInputScope(
+          input: GizletInput(states.stream),
+          child: Scaffold(
+            body: SizedBox(
+              width: screenSize.width,
+              height: screenSize.height - 48 - 28,
+              child: QrImportOverlay(
+                library: library,
+                onClose: () {},
+                onToast: (_) {},
+                starter: (lib, {bool zh = false}) async {
+                  attempts++;
+                  return attempts == 1 ? offline : online;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.qrNoNetworkTitle), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'qr refresh');
+
+    await tapButton(tester, states, GizletButton.a);
+    await tester.pump();
+    expect(attempts, 2);
+    expect(offline.closed, isTrue);
+    expect(find.byType(QrCodeView), findsOneWidget);
+    expect(find.text('http://192.168.1.55:54321/s/testtok1'), findsOneWidget);
   });
 }
 
@@ -696,4 +838,29 @@ class _LongPathStorage extends MemoryStorage {
   @override
   String? get importPath =>
       '/Users/administrator/Library/Application Support/io.gizlet.live/channels.m3u';
+}
+
+class _FakeLanSession extends LanImportSession {
+  _FakeLanSession({required this.addresses});
+
+  final controller = StreamController<LanImportEvent>.broadcast();
+  bool closed = false;
+
+  @override
+  int get port => 54321;
+
+  @override
+  String get token => 'testtok1';
+
+  @override
+  final List<LanAddress> addresses;
+
+  @override
+  Stream<LanImportEvent> get events => controller.stream;
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    if (!controller.isClosed) await controller.close();
+  }
 }
