@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gizlet_live/src/channel.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/presets.dart';
+import 'package:gizlet_live/src/storage/storage.dart';
 
 import 'memory_storage.dart';
 
@@ -159,4 +160,86 @@ https://example.com/explicit-tv.m3u8
     await library.load();
     expect(library.channels(ChannelKind.tv), isNotEmpty);
   });
+
+  test(
+    'addStream validates, deduplicates, and auto-classifies audio',
+    () async {
+      final storage = MemoryStorage();
+      final library = ChannelLibrary(storage);
+      addTearDown(library.dispose);
+
+      final invalid = await library.addStream(url: 'not-a-url');
+      expect(invalid.status, AddChannelStatus.invalidUrl);
+
+      final presetDup = await library.addStream(url: presetChannels.first.url);
+      expect(presetDup.status, AddChannelStatus.duplicate);
+
+      final audio = await library.addStream(
+        url: 'https://radio.example.com/live.aac',
+      );
+      expect(audio.ok, isTrue);
+      expect(audio.channel!.kind, ChannelKind.radio);
+      expect(audio.channel!.name, 'radio.example.com');
+
+      final customDup = await library.addStream(
+        url: 'https://radio.example.com/live.aac',
+      );
+      expect(customDup.status, AddChannelStatus.duplicate);
+
+      final tv = await library.addStream(
+        url: 'https://tv.example.com/stream.m3u8',
+        name: 'My TV',
+      );
+      expect(tv.ok, isTrue);
+      expect(tv.channel!.kind, ChannelKind.tv);
+      expect(tv.channel!.id, isNot(audio.channel!.id));
+    },
+  );
+
+  test('importM3u strips UTF-8 BOM and serializes concurrent saves', () async {
+    final storage = _SerialCheckStorage();
+    final library = ChannelLibrary(storage);
+    addTearDown(library.dispose);
+
+    final summary = await library.importM3u(
+      '\uFEFF#EXTINF:-1,BOM Channel\nhttps://example.com/bom.m3u8\n',
+    );
+    expect(summary.addedTv, 1);
+    expect(library.channels(ChannelKind.tv).first.name, 'BOM Channel');
+
+    await Future.wait([
+      library.addStream(url: 'https://example.com/a.m3u8', name: 'A'),
+      library.addStream(url: 'https://example.com/b.m3u8', name: 'B'),
+      library.addStream(url: 'https://example.com/c.m3u8', name: 'C'),
+    ]);
+    expect(storage.overlappingWrites, 0);
+    expect(storage.lastWritten, contains('https://example.com/c.m3u8'));
+  });
+}
+
+class _SerialCheckStorage implements KeyValueStorage {
+  int _inFlight = 0;
+  int overlappingWrites = 0;
+  String? lastWritten;
+
+  @override
+  String? get importPath => null;
+
+  @override
+  Future<String?> read(String key) async => lastWritten;
+
+  @override
+  Future<String?> readImport() async => null;
+
+  @override
+  Future<void> write(String key, String value) async {
+    _inFlight++;
+    if (_inFlight > 1) overlappingWrites++;
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      lastWritten = value;
+    } finally {
+      _inFlight--;
+    }
+  }
 }

@@ -25,6 +25,22 @@ class ImportSummary {
   bool get isEmpty => total == 0;
 }
 
+enum AddChannelStatus { added, invalidUrl, duplicate }
+
+class AddChannelResult {
+  const AddChannelResult._(this.status, [this.channel]);
+
+  const AddChannelResult.added(Channel channel)
+    : this._(AddChannelStatus.added, channel);
+  const AddChannelResult.invalidUrl() : this._(AddChannelStatus.invalidUrl);
+  const AddChannelResult.duplicate() : this._(AddChannelStatus.duplicate);
+
+  final AddChannelStatus status;
+  final Channel? channel;
+
+  bool get ok => status == AddChannelStatus.added;
+}
+
 class ChannelLibrary extends ChangeNotifier {
   ChannelLibrary(this._storage, {this.presets = presetChannels});
 
@@ -34,8 +50,15 @@ class ChannelLibrary extends ChangeNotifier {
   final List<Channel> presets;
   final List<Channel> _custom = [];
   String? lastPlayedId;
+  Future<void> _saveQueue = Future.value();
 
   String? get importPath => _storage.importPath;
+
+  int get customCount => _custom.length;
+
+  bool containsUrl(String url) =>
+      _custom.any((channel) => channel.url == url) ||
+      presets.any((channel) => channel.url == url);
 
   List<Channel> channels(ChannelKind kind) => [
     ..._custom.where((channel) => channel.kind == kind),
@@ -78,6 +101,32 @@ class ChannelLibrary extends ChangeNotifier {
     await _save();
   }
 
+  /// Validates, deduplicates, classifies, and persists a single custom stream.
+  ///
+  /// When [kind] is omitted, unambiguous audio URLs (such as `.mp3` / `.aac`)
+  /// are classified as [ChannelKind.radio] and everything else as
+  /// [ChannelKind.tv].
+  Future<AddChannelResult> addStream({
+    required String url,
+    String name = '',
+    ChannelKind? kind,
+  }) async {
+    final stream = url.trim();
+    if (!isStreamUrl(stream)) return const AddChannelResult.invalidUrl();
+    if (containsUrl(stream)) return const AddChannelResult.duplicate();
+    final trimmedName = name.trim();
+    final label = trimmedName.isEmpty ? Uri.parse(stream).host : trimmedName;
+    final resolvedKind =
+        kind ?? (isAudioStreamUrl(stream) ? ChannelKind.radio : ChannelKind.tv);
+    final channel = Channel.custom(
+      name: label,
+      url: stream,
+      kind: resolvedKind,
+    );
+    await add(channel);
+    return AddChannelResult.added(channel);
+  }
+
   Future<void> remove(Channel channel) async {
     _custom.removeWhere((item) => item.id == channel.id);
     if (lastPlayedId == channel.id) lastPlayedId = null;
@@ -100,6 +149,17 @@ class ChannelLibrary extends ChangeNotifier {
   }) async {
     final source = await _storage.readImport();
     if (source == null) return null;
+    return importM3u(source, fallback: fallback);
+  }
+
+  /// Imports raw M3U text (or a line-separated list of stream URLs).
+  ///
+  /// Entries without an explicit TV/radio hint use [fallback]. Existing custom
+  /// channels whose kind changes are moved to the new section.
+  Future<ImportSummary> importM3u(
+    String source, {
+    ChannelKind fallback = ChannelKind.tv,
+  }) async {
     final presetUrls = {for (final channel in presets) channel.url};
     final customIndices = <String, List<int>>{};
     for (var i = 0; i < _custom.length; i++) {
@@ -152,12 +212,16 @@ class ChannelLibrary extends ChangeNotifier {
     return summary;
   }
 
-  Future<void> _save() => _storage.write(
-    _key,
-    jsonEncode({
+  Future<void> _save() {
+    final payload = jsonEncode({
       'version': 1,
       'lastPlayed': lastPlayedId,
       'channels': [for (final channel in _custom) channel.toJson()],
-    }),
-  );
+    });
+    final next = _saveQueue
+        .catchError((Object _) {})
+        .then((_) => _storage.write(_key, payload));
+    _saveQueue = next;
+    return next;
+  }
 }

@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gizlet_live/src/channel.dart';
+import 'package:gizlet_live/src/lan_import/lan_import.dart';
 import 'package:gizlet_live/src/library.dart';
 import 'package:gizlet_live/src/player.dart';
 import 'package:gizlet_live/src/ui/browser.dart';
+import 'package:gizlet_live/src/ui/qr_import_overlay.dart';
 import 'package:gizlet_live/src/ui/theme.dart';
 import 'package:gizlet_live/src/ui/visuals.dart';
 
@@ -165,4 +169,80 @@ void main() {
       expect(find.byType(InkWell), findsNothing);
     },
   );
+
+  testWidgets(
+    'QrCodeView and QrImportOverlay follow handheld Mali-G31 UI constraints',
+    (tester) async {
+      final library = ChannelLibrary(MemoryStorage());
+      final session = _StaticLanSession();
+      addTearDown(() async {
+        await session.close();
+        library.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: liveTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 640,
+              height: 404,
+              child: QrImportOverlay(
+                library: library,
+                onClose: () {},
+                onToast: (_) {},
+                starter: (lib, {bool zh = false}) async => session,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(QrCodeView),
+          matching: find.byType(RepaintBoundary),
+        ),
+        findsAtLeastNWidgets(1),
+      );
+      expect(find.byType(ClipRRect), findsNothing);
+      expect(find.byType(InkWell), findsNothing);
+
+      for (final container in tester.widgetList<Container>(
+        find.descendant(
+          of: find.byType(QrImportOverlay),
+          matching: find.byType(Container),
+        ),
+      )) {
+        final decoration = container.decoration;
+        if (decoration is BoxDecoration) {
+          expect(decoration.boxShadow ?? const <BoxShadow>[], isEmpty);
+        }
+      }
+    },
+  );
+}
+
+class _StaticLanSession extends LanImportSession {
+  final _events = StreamController<LanImportEvent>.broadcast();
+
+  @override
+  int get port => 54321;
+
+  @override
+  String get token => 'k7m2p9x4';
+
+  @override
+  List<LanAddress> get addresses => const [
+    LanAddress(interfaceName: 'wlan0', address: '192.168.1.42'),
+  ];
+
+  @override
+  Stream<LanImportEvent> get events => _events.stream;
+
+  @override
+  Future<void> close() async {
+    if (!_events.isClosed) await _events.close();
+  }
 }
